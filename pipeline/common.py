@@ -12,7 +12,10 @@ OUT=os.environ.get('GW_OUT',os.path.join(ROOT,'web','public',CT['out']))
 EPSG=5186
 _ll=Transformer.from_crs(4326,EPSG,always_xy=True)
 O=np.round(np.array(_ll.transform(*CT['center'])))      # 원점: 시청 부근
-GU=CT['gu']
+GU=CT['gu']; GU5=sorted({k[:5] for k in GU})
+def gu_of(c):
+    """행정구역 코드 -> 구 이름. 구가 없는 도시는 읍면을 8자리 코드로 적고, 나머지는 5자리 코드의 이름을 쓴다"""
+    c=str(c); return GU.get(c[:8]) or GU.get(c[:5],'')
 CELL=25.0
 def ll2xy(lon,lat):
     x,y=_ll.transform(lon,lat); return np.array([x-O[0],y-O[1]]).T

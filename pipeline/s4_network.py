@@ -87,7 +87,7 @@ if OFF.get('dong_pop'):
     # 가정용은 동별 급수인구에, 나머지는 구별 사용량에서 가정용을 뺀 양에 맞춘다. 동과 구 안에서는 건물 연면적으로 나눈다
     home=np.isin(Bd['u'].astype(int),[0,1])&okb; w2=np.zeros(len(wt)); U_=OFF['use']; pc=U_['home']/sum(d_['pop'] for d_ in OFF['dong_pop']); left=dict(U_['gu']); chk_=[]
     for d_ in OFF['dong_pop']:
-        ar_=shapely.union_all([g for c,n,g in A['dong'] if GU[c[:5]]==d_['gu'] and n in d_['dong']]); shapely.prepare(ar_); m=home&shapely.contains_xy(ar_,Bd['x'],Bd['y']); assert m.any(),d_
+        ar_=shapely.union_all([g for c,n,g in A['dong'] if gu_of(c)==d_['gu'] and n in d_['dong']]); shapely.prepare(ar_); m=home&shapely.contains_xy(ar_,Bd['x'],Bd['y']); assert m.any(),d_
         w2[m]=Bd['a'][m]/Bd['a'][m].sum()*d_['pop']*pc; left[d_['gu']]-=d_['pop']*pc; chk_.append((round(float(Bd['a'][m].sum()/d_['pop'])),d_['hdong'][0]))
     assert min(left.values())>0,left
     for g_,v in left.items(): m=~home&okb&shapely.contains_xy(A['gu'][g_],Bd['x'],Bd['y']); w2[m]=wt[m]/wt[m].sum()*v
@@ -102,12 +102,15 @@ for _ in range(60):
 z=gr(N[:,0],N[:,1]); hi=(z[ea]>230)|(z[eb]>230); alive&=~hi
 S,ea,eb,el,sw,sn,de=[v[alive] for v in(S,ea,eb,el,sw,sn,de)]; t('piped edges',len(S),'km',round(el.sum()/1e3))
 # ---------- 배수지 급수구역 ----------
+for p_ in OFF['plants']:                                # 시 밖의 정수장: 그 방향의 시 경계에서 가장 가까운 큰길을 물이 들어오는 자리로 본다
+    if 'toward' in p_:
+        q_=np.unique(np.r_[ea[sw>=15],eb[sw>=15]]); q_=q_[shapely.distance(city.boundary,shapely.points(N[q_]))<600]; p_['xy']=np.round(N[q_[np.argmin(np.hypot(*(N[q_]-ll2xy(*p_['toward'])).T))]],1).tolist(); print('인입점',p_['name'],p_['xy'])
 TK=OFF['tanks']; TX=np.array([px2xy(k['px'])[0] if MAP else locate(k,A,gr) for k in TK]); gn={}
 dong=A['dong']; 
 def where(xy):
     p=shapely.Point(xy)
     for c,n,g in dong:
-        if g.contains(p): return GU[c[:5]],n
+        if g.contains(p): return gu_of(c),n
     return '',''
 amb=[i for i,k in enumerate(TK) if k.get('ambiguous')]
 if len(amb)==2 and where(TX[amb[0]])[0]=='서구' and where(TX[amb[1]])[0]!='서구': TX[amb]=TX[amb[::-1]]    # 서구의 배수지는 풍암(3,000m3) 한 곳
@@ -128,13 +131,24 @@ for v in range(len(PID)):
     if not MAP:
         s_=sum(OFF['stats']['gu_pop'][g_]/len(x_) for g_,x_ in SV.items() if PID[v] in x_); tt[m]=vol[m]/vol[m].sum()*s_; continue
     share=nd[(rn==v)].sum()+nd[(rn<0)|(rn>1)].sum()/2; tt[m]=vol[m]/vol[m].sum()*share
+OWN=None
+if any(k.get('own') for k in TK):
+    # 배수지마다 공식 급수지역(동, 읍면)이 있는 도시: 그 동의 수요를 맡은 배수지끼리 용량대로 나눈다. 맡은 곳이 없는 동은 pool 배수지가 나눠 맡는다
+    dn_=np.full(len(N),-1); nm_=[n for c,n,g in dong]
+    for q_,(c,n,g) in enumerate(dong): shapely.prepare(g); dn_[shapely.contains_xy(g,N)]=q_
+    ow={zn:[x for k in TK if k['zone']==zn for x in k.get('own',[])] for zn in zones}; po={k['zone'] for k in TK if k.get('pool')}; M_=np.array([[n in ow[zn] for n in nm_]+[False] for zn in zones]); v_=np.array([Z[k]['vol'] or 15000 for k in zones],float); qd=np.bincount(dn_[dn_>=0],nd[dn_>=0],len(nm_)); de_=np.zeros(len(zones))
+    for x_ in ow.values(): assert set(x_)<=set(nm_),x_
+    for q_ in range(len(nm_)):
+        m=M_[:,q_] if M_[:,q_].any() else np.array([k in po for k in zones]); de_[m]+=qd[q_]*v_[m]/v_[m].sum()
+    for k,d_ in zip(zones,de_): Z[k]['dem']=max(float(d_),1e-3)
+    OWN=~M_[:,dn_]&M_[:,dn_].any(0); t('동별 수요로 나눈 목표 m3/일',{k:round(float(d_*24)) for k,d_ in zip(zones,de_)})
 DEM=not MAP and all(Z[k]['dem'] for k in zones)
 if DEM: tt=np.array([Z[k]['dem'] for k in zones],float)       # 공식 급수인구와 정수 생산량으로 나눈 구역별 수요
 zg=gr(N[:,0],N[:,1])
 def pen(i,n):      # 배수지 수위로 물을 줄 수 없는 높은 땅과, 가압이 필요 없는 낮은 땅은 나중에 넓힌다
-    k=Z[zones[i]]
-    if k['lwl'] is None: return 1.
-    return 5. if zg[n]>k['lwl']-12 else 4. if k['plant']!=zones[i] and zg[n]<k['lwl']-65 else 1.
+    k=Z[zones[i]]; o_=6. if OWN is not None and OWN[i,n] else 1.
+    if k['lwl'] is None: return o_
+    return o_*5. if zg[n]>k['lwl']-12 else 4. if k['plant']!=zones[i] and zg[n]<k['lwl']-65 else o_
 tt*=nd.sum()/tt.sum(); nb=[[] for _ in range(len(N))]
 for i,(a_,b_) in enumerate(zip(ea.tolist(),eb.tolist())): nb[a_].append((b_,cost[i]));nb[b_].append((a_,cost[i]))
 zi=np.full(len(N),-1); fr=[[] for _ in zones]; q=np.zeros(len(zones)); held=[]
@@ -193,7 +207,7 @@ same=zi[ea]==zi[eb]; t('zone demand/target m3/h',{k:(int(v),int(w)) for k,v,w in
 # ---------- 실증 후보 생활권·소블록 (임의 경계) ----------
 TARGET=CT['target']; closed=~same; blocks=[]; eblk=np.full(len(S),-1); areas=[]
 for lab,gu,dn in TARGET:
-    ar=shapely.union_all([g for c,n,g in dong if n==dn and GU[c[:5]]==gu])
+    ar=shapely.union_all([g for c,n,g in dong if n==dn and gu in(n,gu_of(c))])
     if ar.is_empty: print('!! 동을 찾지 못함',gu,dn); continue
     areas.append({'id':lab,'gu':gu,'dong':dn,'ring':[np.round(shapely.get_coordinates(p.exterior),1).tolist() for p in shapely.get_parts(shapely.simplify(ar,5)) if p.area>1e4]})
     # 큰길(폭 25 m 이상)의 관은 간선으로 남기고, 큰길 사이 골목 관망을 소블록 후보로 삼는다
@@ -203,7 +217,7 @@ for lab,gu,dn in TARGET:
     while got<3:
         q_=np.nonzero(free)[0]; q_=q_[~np.isin(q_,list(rej))]
         if not len(q_):
-            if wide or not OFF.get('dong_pop'): break
+            if wide or not (OFF.get('dong_pop') or OWN is not None): break
             wide=True; mb=np.zeros(len(N),bool)                       # 동 안에서 3개를 못 채우면 둘레 700 m까지 넓혀 찾는다
             for B in blocks: mb[np.r_[ea[B['e']],eb[B['e']]]]=True
             free=shapely.contains(ar.buffer(700),mp)&same&(sw<30)&~(mb[ea]|mb[eb]); rej=set(); continue
@@ -391,9 +405,9 @@ save_json('scenario.bgz',[{'leak':{'e':new[a].tolist(),'q':[sq(r) for r in b_]},
 for B in BL: B['in']=int(new[B['in']]);B['in2']=int(new[B['in2']]);B['valves']=[int(new[v]) for v in B['valves'] if new[v]>=0]
 if mains is None: mains,PX=build_mains({k:v['demand'] for k,v in zinf.items()})
 plants=[{**{k:v for k,v in p.items() if k!='px'},'p':np.round(PX[p['id']],1).tolist()} for p in OFF['plants']]
-tanks=[{'name':k['name'],'vol':k['vol'],'zone':k['zone'],'plant':k['plant'],'ambiguous':bool(k.get('ambiguous')),'p':np.round(x,1).tolist(),'at':' '.join(where(x)),'loc':k.get('loc','map'),**{q:k[q] for q in('off','lwl','hwl','serves','addr','pop','moved') if q in k},**(zinf.get(k['zone'],{}) if not k.get('off') else {})} for k,x in zip(TK,TX)]
+tanks=[{'name':k['name'],'vol':k['vol'],'zone':k['zone'],'plant':k['plant'],'ambiguous':bool(k.get('ambiguous')),'p':np.round(x,1).tolist(),'at':' '.join(dict.fromkeys(v for v in where(x) if v!='행복도시')),'loc':k.get('loc','map'),**{q:k[q] for q in('off','lwl','hwl','serves','addr','pop','moved') if q in k},**(zinf.get(k['zone'],{}) if not k.get('off') else {})} for k,x in zip(TK,TX)]
 for x in plants+tanks+BO: x['z']=round(float(gr(np.array([x['p'][0]]),np.array([x['p'][1]]))[0]),1)
-json.dump({'n':len(kp),'nc':int(nc.sum()),'names':nm,'zones':zones,'zinf':zinf,'pattern':PAT.round(3).tolist(),'blocks':BL,'areas':areas,'mains':mains,**({'boosters':BO} if BO else {}),'plants':plants,'tanks':tanks,'official':OFF['stats'],'official_source':OFF['source'],'mains_virtual':not MAP,'tanks_note':OFF.get('tanks_note'),'zone_names':OFF.get('zone_names',{}),'georef':fit,
+json.dump({'n':len(kp),'nc':int(nc.sum()),'names':nm,'zones':zones,'zinf':zinf,'pattern':PAT.round(3).tolist(),'blocks':BL,'areas':areas,'mains':mains,**({'boosters':BO} if BO else {}),'plants':plants,'tanks':tanks,'official':OFF['stats'],'official_source':OFF['source'],'mains_virtual':not MAP,'tanks_note':OFF.get('tanks_note'),**({'notes':OFF['notes']} if 'notes' in OFF else {}),'zone_names':OFF.get('zone_names',{}),'georef':fit,
  'stats':{'km':round(float(el[kp].sum()/1e3),1),'closed':int(closed[kp].sum()),'mass_err_m3h':float(chk[:,0].max()),'energy_err_m':float(chk[:,1].max()),'demand_day':round(float(ndm.sum()*24)),'isolated_km':round(float(lostkm),1),'devices':dev,'p_q':np.quantile(PH[:,u_all],[.01,.5,.99]).round(1).tolist(),'p_low_nodes':round(float((PH[:,(ndm>0)&~iso].min(0)<10).mean()),4)}},open(os.path.join(CACHE,'network.json'),'w',encoding='utf-8'),ensure_ascii=False)
 if OFF.get('pipe_dn'):
     a_=collections.Counter(); b_=collections.Counter()

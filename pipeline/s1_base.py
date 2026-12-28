@@ -5,11 +5,12 @@ from scipy.ndimage import gaussian_filter
 t=T(); os.makedirs(CACHE,exist_ok=True)
 G=[];C=[];N=[]
 for p in layers(find('*ADM_SECT_UMD*.zip','*ADM_SECT_UMD*.shp'))[:1]:
-    g,f=read(p); code=np.array([str(c) for c in f['EMD_CD']]); keep=np.isin([c[:5] for c in code],list(GU))
+    g,f=read(p); code=np.array([str(c) for c in f['EMD_CD']]); keep=np.isin([c[:5] for c in code],GU5)
     print(p,'fields',list(f)); G=shapely.make_valid(g[keep]);C=code[keep];N=np.array(f['EMD_NM'],dtype=object)[keep]
 assert len(G),'읍면동 경계를 찾지 못함'
 gu={}
-for k in {c[:5] for c in C}: gu[GU[k]]=shapely.union_all(G[[c[:5]==k for c in C]])
+C_=[gu_of(c) for c in C]
+for k in dict.fromkeys(C_): gu[k]=shapely.union_all(G[[c==k for c in C_]])
 city=shapely.union_all(list(gu.values())); b=np.array(shapely.bounds(city))
 print('면적 km2',{k:round(v.area/1e6,2) for k,v in gu.items()},round(city.area/1e6,2))
 x0,y0=np.floor((b[:2]-800)/CELL)*CELL; x1,y1=np.ceil((b[2:]+800)/CELL)*CELL

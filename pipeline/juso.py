@@ -17,11 +17,13 @@ def fill(g,F,t):
     ps=layers(find('TL_SPBD_BULD*.shp','*도로명주소*건물_*.zip')); none=np.zeros(len(g),bool)
     if not ps: return g,F,none,{}
     A,f=read(ps[0]); A=shapely.make_valid(A); fl=np.nan_to_num(np.array(f['GRO_FLO_CO'],float)); S=lambda v:'' if v is None or str(v)=='nan' else str(v)
-    ok=(fl>0)&np.isin([S(v) for v in f['SIG_CD']],list(GU))&(shapely.area(A)>12); A=A[ok]; f={k:np.asarray(v)[ok] for k,v in f.items()}; fl=fl[ok]; aA=shapely.area(A)
+    ok=(fl>0)&np.isin([S(v) for v in f['SIG_CD']],GU5)&(shapely.area(A)>12); A=A[ok]; f={k:np.asarray(v)[ok] for k,v in f.items()}; fl=fl[ok]; aA=shapely.area(A)
     B=shapely.make_valid(g); aB=shapely.area(B); i,j=shapely.STRtree(B).query(A,predicate='intersects'); a=shapely.area(shapely.intersection(A[i],B[j]))
     cov=np.bincount(i,a,len(A))/aA; covB=np.minimum(np.bincount(j,a,len(B))/np.maximum(aB,.1),1)
     dong={c:n for c,n,_ in pickle.load(open(os.path.join(CACHE,'admin.pkl'),'rb'))['dong']}
-    ad=np.array([f"{CT['full']} {GU[S(s)]} {dong.get(S(s)+S(e),'')}" for s,e in zip(f['SIG_CD'],f['EMD_CD'])],object)
+    if any(len(k)>5 for k in GU):                     # 구가 없는 도시: 읍면 아래 리 이름은 건물통합정보의 법정동 코드에서 가져온다
+        li={S(c):S(a) for c,a in zip(F['A3'],F['A4'])}; ad=np.array([li.get(S(s)+S(e)+S(l)) or f"{CT['full']} {dong.get(S(s)+S(e),'')}" for s,e,l in zip(f['SIG_CD'],f['EMD_CD'],f['LI_CD'])],object)
+    else: ad=np.array([f"{CT['full']} {GU[S(s)]} {dong.get(S(s)+S(e),'')}" for s,e in zip(f['SIG_CD'],f['EMD_CD'])],object)
     ji=np.array([('산' if S(m)=='1' else '')+str(int(p))+(f'-{int(q)}' if int(q) else '') for m,p,q in zip(f['MNTN_YN'],f['LNBR_MNNM'],f['LNBR_SLNO'])],object)
     best=np.zeros(len(A)); np.maximum.at(best,i,a/(aA[i]+aB[j]-a)); fB=np.nan_to_num(np.array(F['A26'],float)); mf=np.zeros(len(A)); np.maximum.at(mf,i,np.where(a/np.minimum(aA[i],aB[j])>.3,fB[j],0)); yr=np.array([S(v)[:4]>='2012' for v in f['NTFC_DE']])
     rb=(cov>=.12)&(best<.35)&(((fl>=8)&(mf<fl*.5)&(aA>150))|((aA>250)&(best<.15)&(cov<.6)&yr))      # 재개발: 새 건물이 옛 주택 여러 채 위에 겹친 것

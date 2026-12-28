@@ -11,11 +11,11 @@ else:
     for p in layers(find('AL_D010*.zip','AL_D010*.shp','*GIS건물통합정보*.zip')):
         fl=pyogrio.read_info(p)['fields']; assert 'A16' in fl,fl
         b=(base['x0'],base['y0'],base['x0']+base['w']*CELL,base['y0']+base['h']*CELL)
-        g,f=read(p,columns=cols,bbox=b); k=np.isin([str(c)[:5] for c in f['A3']],list(GU))&~shapely.is_missing(g)
+        g,f=read(p,columns=cols,bbox=b); k=np.isin([str(c)[:5] for c in f['A3']],GU5)&~shapely.is_missing(g)
         gs.append(g[k]);fs.append({c:np.asarray(v)[k] for c,v in f.items()}); t(p,len(g),CT['name'],int(k.sum()))
     pickle.dump({'key':key,'g':[shapely.to_wkb(x) for x in gs],'f':fs},open(cf,'wb'),protocol=4)
 g=np.concatenate(gs); F={c:np.concatenate([f[c] for f in fs]) for c in fs[0]}
-g,F,JU,jst=juso.fill(g,F,t); al=os.path.join(CACHE,'bld_all.pkl')
+F['A4']=np.array([' '.join(str(v or '').split()) for v in F['A4']],object); g,F,JU,jst=juso.fill(g,F,t); al=os.path.join(CACHE,'bld_all.pkl')
 if jst: pickle.dump({'g':[shapely.to_wkb(g)],'f':[{c:F[c] for c in('A4','A5','A9')}]},open(al,'wb'),protocol=4)
 elif os.path.exists(al): os.remove(al)
 num=lambda c:np.nan_to_num(np.array([float(v) if v not in(None,'') else 0 for v in F[c]]))
