@@ -16,7 +16,7 @@ def paint(gs,holes=False):
             for q in p[shapely.get_num_interior_rings(p)>0]:
                 for r in q.interiors: d.polygon(((np.array(r.coords)-[x0,y0])/s).ravel().tolist(),fill=0)
     return np.asarray(im)>0
-c=pickle.load(open(os.path.join(CACHE,'bld_src.pkl'),'rb')); g=np.concatenate([shapely.from_wkb(w) for w in c['g']]); use=np.concatenate([[str(v or '') for v in f['A9']] for f in c['f']])
+c=pickle.load(open(next(p for p in(os.path.join(CACHE,n) for n in('bld_all.pkl','bld_src.pkl')) if os.path.exists(p)),'rb')); g=np.concatenate([shapely.from_wkb(w) for w in c['g']]); use=np.concatenate([[str(v or '') for v in f['A9']] for f in c['f']])
 bx=(x0,y0,x0+W*R,y0+H*R)
 def src(paths):
     o=[]

@@ -1,6 +1,6 @@
 """GIS건물통합정보(AL_D010) -> 건물 입체 자료. 높이(A16)가 없으면 층수로 환산하고 출처를 남긴다"""
 from common import *
-import struct, collections
+import struct, collections, juso
 t=T(); gr=Ground(); base=json.load(open(os.path.join(CACHE,'base.json'),encoding='utf-8'))
 cols=['A3','A4','A5','A8','A9','A11','A12','A13','A14','A16','A24','A25','A26','A27','A22']
 gs=[];fs=[]
@@ -15,6 +15,9 @@ else:
         gs.append(g[k]);fs.append({c:np.asarray(v)[k] for c,v in f.items()}); t(p,len(g),CT['name'],int(k.sum()))
     pickle.dump({'key':key,'g':[shapely.to_wkb(x) for x in gs],'f':fs},open(cf,'wb'),protocol=4)
 g=np.concatenate(gs); F={c:np.concatenate([f[c] for f in fs]) for c in fs[0]}
+g,F,JU,jst=juso.fill(g,F,t); al=os.path.join(CACHE,'bld_all.pkl')
+if jst: pickle.dump({'g':[shapely.to_wkb(g)],'f':[{c:F[c] for c in('A4','A5','A9')}]},open(al,'wb'),protocol=4)
+elif os.path.exists(al): os.remove(al)
 num=lambda c:np.nan_to_num(np.array([float(v) if v not in(None,'') else 0 for v in F[c]]))
 H0=num('A16');fl=num('A26').astype(int);ub=num('A27').astype(int);use=np.array([str(v or '')[:2] for v in F['A8']])
 use=np.array([u if len(str(v or ''))>=5 else ('0'+str(v or '')[:1]) for u,v in zip(use,F['A8'])])
@@ -24,7 +27,7 @@ glob_=float(np.median(H0[both]/fl[both])) if both.any() else 3.3
 hp=np.array([per.get(u,glob_) for u in use]); src=np.where(okh,0,np.where(fl>0,1,2))
 H=np.where(okh,H0,np.where(fl>0,fl*hp+0.6,4.0))
 cnt={'total':len(g),'measured':int((src==0).sum()),'floors':int((src==1).sum()),'default':int((src==2).sum()),'floor_h':round(glob_,2),
- 'rejected_height':int(((H0>0)&~okh).sum()),'max_h':float(H.max()),'date':str(max(str(v) for v in F['A22'][:2000]))}
+ 'rejected_height':int(((H0>0)&~okh).sum()),'max_h':float(H.max()),'date':str(max(str(v) for v in F['A22'][:2000])),**jst}
 t(cnt)
 cat=lambda u:{'01':0,'02':1,'03':2,'04':2,'05':2,'07':2,'14':3,'10':4,'17':5,'18':5}.get(u,6)
 own,parts=[],[]
@@ -48,7 +51,7 @@ for k in order:
         q=np.round((c-[a*1000,b_*1000])*10).astype('<i2'); buf+=struct.pack('<H',len(q))+q.tobytes(); nv+=len(q)
     if len(buf)%2: buf+=b'\0'
     T_['n']+=1
-    attr[key].append([s(F['A24'][i]),s(F['A25'][i]),s(F['A4'][i]).split(' ',1)[-1]+' '+s(F['A5'][i]),s(F['A9'][i]),s(F['A11'][i]),round(float(H[i]),2),int(fl[i]),int(ub[i]),fl1(F['A12'][i]),fl1(F['A14'][i]),s(F['A13'][i]),int(src[i])])
+    attr[key].append([s(F['A24'][i]),s(F['A25'][i]),s(F['A4'][i]).split(' ',1)[-1]+' '+s(F['A5'][i]),s(F['A9'][i]),s(F['A11'][i]),round(float(H[i]),2),int(fl[i]),int(ub[i]),fl1(F['A12'][i]),fl1(F['A14'][i]),s(F['A13'][i]),int(src[i])]+([int(JU[i])] if JU[i] else []))
 t('packed',len(buf),'verts',nv,'tiles',len(tiles)); sz=save_gz('buildings.bgz',bytes(buf))
 grp=collections.defaultdict(dict)
 for k,v in attr.items(): a,b_=map(int,k.split('_')); grp[f'{a//5}_{b_//5}'][k]=v
