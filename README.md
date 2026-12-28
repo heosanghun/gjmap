@@ -7,6 +7,9 @@
 ## 바로 보기
 `cd web && npm install && npx vite build && npx vite preview` 후 http://localhost:5188
 
+## 배포
+https://gjmap.pages.dev 는 저장소 최상위 폴더를 그대로 내보낸다. 화면 코드를 고친 뒤에는 `cd web && npm run pages`로 최상위 `index.html`과 `assets/`를 다시 만들고 푸시한다. 자료는 `web/public/data`를 읽는다.
+
 ## 자료 구분
 | 구분 | 내용 |
 |---|---|
