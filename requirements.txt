@@ -1,0 +1,9 @@
+numpy
+scipy
+shapely
+pyproj
+pyogrio
+mapbox_earcut
+pillow
+openpyxl
+contourpy

@@ -1,0 +1,62 @@
+{
+ "source": "전남광주통합특별시 상수도사업본부, 정수장별 급수구역도 (https://water.jeonnam-gwangju.go.kr, 2026-12-28 열람)",
+ "note": "좌표는 공개 급수구역도(img_area.png, 1400x730)의 화소를 읽은 값이다. 측량 좌표가 아니다. crop 좌표계: full = crop/3 + (380,180)",
+ "control": [
+  {"name":"시청","px":[720,500],"ll":[126.8514,35.1601]},
+  {"name":"무등산 천왕봉","px":[2058,877],"ll":[127.0089,35.1341]}
+ ],
+ "plants": [
+  {"id":"deoknam","name":"덕남정수장","px":[1089,1138],"cap":440000,"addr":"남구 덕남1길 27"},
+  {"id":"yongyeon","name":"용연정수장","px":[1647,1220],"cap":300000,"addr":"동구 선교로 84-10"},
+  {"id":"gakhwa","name":"각화정수장","px":[1527,320],"cap":20000,"addr":""}
+ ],
+ "tanks": [
+  {"name":"봉산배수지","px":[700,47],"vol":45000,"zone":"bongsan","plant":"deoknam"},
+  {"name":"소촌배수지","px":[199,492],"vol":25000,"zone":"sochon","plant":"deoknam"},
+  {"name":"송정1배수지","px":[271,628],"vol":5000,"zone":"songjeong","plant":"deoknam"},
+  {"name":"송정2배수지","px":[320,628],"vol":15000,"zone":"songjeong","plant":"deoknam"},
+  {"name":"송하배수지","px":[892,935],"vol":65000,"zone":"songha","plant":"deoknam","ambiguous":true},
+  {"name":"풍암배수지","px":[1060,880],"vol":3000,"zone":"pungam","plant":"deoknam","ambiguous":true},
+  {"name":"덕남배수지","px":[997,1144],"vol":7000,"zone":"deoknam","plant":"deoknam"},
+  {"name":"진월배수지","px":[1219,1057],"vol":3100,"zone":"jinwol","plant":"deoknam"},
+  {"name":"봉선배수지","px":[1248,925],"vol":23500,"zone":"bongseon","plant":"deoknam"},
+  {"name":"월산1배수지","px":[1129,647],"vol":1500,"zone":"wolsan","plant":"yongyeon"},
+  {"name":"월산2배수지","px":[1111,731],"vol":10000,"zone":"wolsan","plant":"yongyeon"},
+  {"name":"지원배수지","px":[1438,880],"vol":19000,"zone":"jiwon","plant":"yongyeon"},
+  {"name":"월남배수지","px":[1444,1225],"vol":1800,"zone":"wolnam","plant":"yongyeon"},
+  {"name":"산수배수지","px":[1440,536],"vol":10000,"zone":"sansu","plant":"yongyeon"},
+  {"name":"각화배수지","px":[1530,268],"vol":10000,"zone":"gakhwa","plant":"yongyeon"},
+  {"name":"각화2배수지","px":[1578,268],"vol":30000,"zone":"gakhwa","plant":"yongyeon"},
+  {"name":"일곡배수지","px":[1003,-14],"vol":3000,"zone":"ilgok","plant":"yongyeon"},
+  {"name":"본촌배수지","px":[955,52],"vol":12000,"zone":"bonchon","plant":"yongyeon"},
+  {"name":"동운배수지","px":[835,284],"vol":10000,"zone":"dongun","plant":"yongyeon"}
+ ],
+ "mains": [
+  {"plant":"deoknam","to":["songha","sochon","songjeong","bongsan","pungam"],"pts":[[1089,1138],[1050,1138],[1010,1118],[980,1108],[960,1122],[942,1125],[942,1100],[957,1065],[940,1047],[953,1030],[920,990],[888,975]]},
+  {"plant":"deoknam","to":["songha","pungam"],"pts":[[888,975],[888,945]]},
+  {"plant":"deoknam","to":["sochon","songjeong","bongsan"],"pts":[[888,975],[870,970],[835,940],[730,870],[727,850],[740,845],[725,830],[685,810],[635,808],[608,790],[608,720],[590,710],[588,695],[570,672],[540,678],[510,660],[475,530],[462,508]]},
+  {"plant":"deoknam","to":["sochon","songjeong"],"pts":[[462,508],[380,535],[337,520]]},
+  {"plant":"deoknam","to":["songjeong"],"pts":[[337,520],[337,578],[318,578],[322,600],[295,612]]},
+  {"plant":"deoknam","to":["sochon"],"pts":[[337,520],[270,500],[255,515],[252,492],[215,462],[203,465],[208,480]]},
+  {"plant":"deoknam","to":["bongsan"],"pts":[[462,508],[460,475],[440,440],[450,435],[427,405],[440,388],[518,340],[518,325],[553,265],[553,222],[590,205],[592,155],[607,105],[640,80],[650,65],[637,45],[645,38],[660,55],[690,48]]},
+  {"plant":"deoknam","to":[],"link":true,"pts":[[640,80],[665,120],[705,145],[712,165],[812,203]]},
+  {"plant":"deoknam","to":["jinwol","bongseon"],"pts":[[1089,1138],[1160,1110],[1175,1015]]},
+  {"plant":"deoknam","to":["jinwol"],"pts":[[1175,1015],[1205,1050]]},
+  {"plant":"deoknam","to":["bongseon"],"pts":[[1175,1015],[1230,980],[1258,968],[1250,935]]},
+  {"plant":"deoknam","to":[],"link":true,"pts":[[1258,968],[1350,940],[1418,915]]},
+  {"plant":"yongyeon","to":["wolnam","jiwon","sansu","gakhwa","ilgok","bonchon","dongun"],"pts":[[1647,1220],[1610,1222],[1570,1232],[1537,1247],[1480,1200]]},
+  {"plant":"yongyeon","to":["wolnam"],"pts":[[1480,1200],[1462,1212]]},
+  {"plant":"yongyeon","to":["jiwon","sansu","gakhwa","ilgok","bonchon","dongun"],"pts":[[1480,1200],[1470,1130],[1455,1070],[1450,995],[1418,915]]},
+  {"plant":"yongyeon","to":["jiwon"],"pts":[[1418,915],[1438,890]]},
+  {"plant":"yongyeon","to":["sansu","gakhwa","ilgok","bonchon","dongun"],"pts":[[1418,915],[1390,885],[1385,820],[1365,775],[1327,710],[1378,605],[1350,508],[1412,435]]},
+  {"plant":"yongyeon","to":["sansu"],"pts":[[1412,435],[1425,460],[1443,520]]},
+  {"plant":"yongyeon","to":["gakhwa","ilgok","bonchon","dongun"],"pts":[[1412,435],[1415,338]]},
+  {"plant":"yongyeon","to":["gakhwa"],"pts":[[1415,338],[1430,315],[1450,305],[1475,312],[1500,300],[1530,280]]},
+  {"plant":"yongyeon","to":["ilgok","bonchon","dongun"],"pts":[[1415,338],[1310,305],[1316,275],[1232,253],[1236,213],[1180,208],[1170,120],[1160,70],[1132,88],[1120,48],[1085,60]]},
+  {"plant":"yongyeon","to":["ilgok"],"pts":[[1085,60],[1084,-6],[1025,-10]]},
+  {"plant":"yongyeon","to":["bonchon","dongun"],"pts":[[1085,60],[1030,85]]},
+  {"plant":"yongyeon","to":["bonchon"],"pts":[[1030,85],[1022,50],[978,48]]},
+  {"plant":"yongyeon","to":["dongun"],"pts":[[1030,85],[993,102],[828,97],[805,155],[812,175],[812,203],[850,215],[878,217],[888,248],[875,262],[850,275]]}
+ ],
+ "stats": {"tank_count":18,"tank_vol":298400,"pipe_total_m":4126933,"pipe_trans_m":110980,"pipe_dist_m":3160518,"pipe_service_m":855435,"pipe_year":2023,"lpcd_2025":342,"pop_2025":1419944,"cap":740000}
+}

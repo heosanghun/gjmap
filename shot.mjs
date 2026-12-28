@@ -1,0 +1,6 @@
+// 화면 확인용 캡처: node shot.mjs <출력폴더> <이름=JS식> ...
+import {createRequire} from 'module';const r=createRequire(import.meta.url);let pw;try{pw=r('playwright')}catch{pw=r(process.env.PW)}
+const [out,...S]=process.argv.slice(2);const b=await pw.chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1600,height:900}});p.on('console',m=>['error','warning'].includes(m.type())&&console.log(m.type(),m.text().slice(0,900)));p.on('pageerror',e=>console.log('PAGEERR',e.message))
+const t=Date.now();await p.goto(process.env.URL||'http://localhost:5188/');await p.waitForFunction(()=>window.__app?.frames>5,null,{timeout:60000}).catch(e=>console.log('timeout'));console.log('load ms',Date.now()-t);
+for(const s of S){const i=s.indexOf('='),n=s.slice(0,i),c=s.slice(i+1);if(c)await p.evaluate(c).catch(e=>console.log(n,e.message));await p.waitForTimeout(2600);await p.screenshot({path:`${out}/${n}.png`})}
+console.log(await p.evaluate(async()=>{const a=window.__app.frames;await new Promise(r=>setTimeout(r,1500));const g=document.querySelector('#gl').getContext('webgl2');const e=g.getExtension('WEBGL_debug_renderer_info');return{fps:(window.__app.frames-a)/1.5,gpu:g.getParameter(e.UNMASKED_RENDERER_WEBGL)}}));await b.close()

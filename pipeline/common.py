@@ -1,0 +1,72 @@
+import os, glob, gzip, json, time
+os.environ.setdefault('GDAL_SKIP','OGR_VRT,VRT,GDALG,GTI,MRF,WMS,WMTS,STACIT,STACTA')
+os.environ.setdefault('SHAPE_ENCODING','')
+import numpy as np, shapely, pyogrio
+from pyogrio import raw
+from pyproj import CRS, Transformer
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW=os.environ.get('GW_RAW',os.path.join(ROOT,'data','raw'))
+CACHE=os.environ.get('GW_CACHE',os.path.join(ROOT,'data','cache'))
+OUT=os.environ.get('GW_OUT',os.path.join(ROOT,'web','public','data'))
+EPSG=5186
+_ll=Transformer.from_crs(4326,EPSG,always_xy=True)
+O=np.round(np.array(_ll.transform(126.8514,35.1601)))      # 원점: 시청 부근
+GU={'12210':'동구','12240':'서구','12270':'남구','12300':'북구','12330':'광산구',
+    '29110':'동구','29140':'서구','29155':'남구','29170':'북구','29200':'광산구'}
+CELL=25.0
+def ll2xy(lon,lat):
+    x,y=_ll.transform(lon,lat); return np.array([x-O[0],y-O[1]]).T
+def find(*pats):
+    r=[]
+    for p in pats: r+=glob.glob(os.path.join(RAW,'**',p),recursive=True)
+    return sorted(set(r))
+def layers(paths):
+    """zip/shp 목록 -> pyogrio 경로"""
+    import zipfile
+    out=[]
+    for p in paths:
+        if p.lower().endswith('.zip'):
+            for n in zipfile.ZipFile(p).namelist():
+                if n.lower().endswith('.shp'): out.append('/vsizip/'+p.replace('\\','/')+'/'+n)
+        else: out.append(p.replace('\\','/'))
+    return out
+def read(path,columns=None,bbox=None,where=None,enc=None):
+    info=pyogrio.read_info(path)
+    crs=CRS.from_user_input(info['crs']) if info['crs'] else CRS.from_epsg(EPSG)
+    tr=None if crs.to_epsg()==EPSG else Transformer.from_crs(crs,EPSG,always_xy=True)
+    if bbox is not None:
+        b=(bbox[0]+O[0],bbox[1]+O[1],bbox[2]+O[0],bbox[3]+O[1])
+        if tr is not None: b=tr.transform_bounds(*b,direction='INVERSE')
+        bbox=b
+    if columns is not None: columns=[c for c in columns if c in set(info['fields'])]
+    enc=enc or ('CP949' if not str(info.get('encoding') or '').upper().startswith('UTF') else None)
+    meta,_,geom,fld=raw.read(path,columns=columns,bbox=bbox,where=where,encoding=enc,force_2d=True)
+    g=shapely.from_wkb(geom)
+    def f(c):
+        x,y=(c[:,0],c[:,1]) if tr is None else tr.transform(c[:,0],c[:,1])
+        return np.column_stack([x-O[0],y-O[1]])
+    g=shapely.transform(g,f)
+    return g,dict(zip(meta['fields'],fld))
+def save_gz(name,data):
+    os.makedirs(OUT,exist_ok=True); p=os.path.join(OUT,name)
+    os.makedirs(os.path.dirname(p),exist_ok=True)
+    with open(p,'wb') as f: f.write(gzip.compress(data,6,mtime=0))
+    return os.path.getsize(p)
+def save_json(name,o,gz=False):
+    s=json.dumps(o,ensure_ascii=False,separators=(',',':')).encode()
+    if gz: return save_gz(name,s)
+    os.makedirs(OUT,exist_ok=True); open(os.path.join(OUT,name),'wb').write(s)
+class T:
+    def __init__(s): s.t=time.time()
+    def __call__(s,*a): print(f'[{time.time()-s.t:6.1f}s]',*a,flush=True)
+class Ground:
+    def __init__(s,z=None):
+        d=np.load(os.path.join(CACHE,'terrain.npz')); s.z=d['z']; s.x0,s.y0=d['o']; s.h,s.w=s.z.shape
+    def __call__(s,x,y):
+        """뷰어 지형 삼각망과 같은 대각선으로 보간"""
+        u=np.clip((np.asarray(x)-s.x0)/CELL,0,s.w-1.001); v=np.clip((np.asarray(y)-s.y0)/CELL,0,s.h-1.001)
+        i=u.astype(int); j=v.astype(int); a=u-i; b=v-j
+        z00=s.z[j,i]; z10=s.z[j,i+1]; z01=s.z[j+1,i]; z11=s.z[j+1,i+1]
+        lo=z00+a*(z10-z00)+b*(z01-z00)                       # a+b<=1
+        hi=z11+(1-a)*(z01-z11)+(1-b)*(z10-z11)
+        return np.where(a+b<=1,lo,hi)
