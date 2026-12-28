@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {D} from './data.js'
 // 브이월드 영상지도(WMTS)를 땅, 도로, 지붕에 입힌다. 가까운 곳부터 넓은 곳까지 세 겹의 사진을 겹쳐 쓴다
-const N=8,PX=256,ZMAX=19,ZMIN=7,CAN=N*PX,K='vworld-key'
+const N=8,PX=256,ZMAX=19,ZMIN=7,CAN=N*PX
 const blank=()=>{const t=new THREE.DataTexture(new Uint8Array(4),1,1);t.needsUpdate=true;return t}
 export const SU={uSat:{value:0},uS0:{value:blank()},uS1:{value:blank()},uS2:{value:blank()},uSC:{value:[0,1,2].map(()=>new THREE.Vector4(0,0,9,9))},uSM:{value:[0,1,2].map(()=>new THREE.Vector4())}}
 export const SATGL=`uniform float uSat;uniform sampler2D uS0,uS1,uS2;uniform vec4 uSC[3],uSM[3];
@@ -21,6 +21,6 @@ export function satellite(g,R){const cache=new Map(),lv=[0,1,2].map(i=>{const c=
   for(const l of lv){const z=Math.max(ZMIN,Math.min(ZMAX,z0)-2*l.i),n=2**z,tx=Math.round(c[0]*n)-N/2,ty=Math.round(c[1]*n)-N/2,id=z+'/'+tx+'/'+ty;if(id!==l.id){Object.assign(l,{id,z,tx,ty,dirty:true});l.x.clearRect(0,0,CAN,CAN);const o=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)o.push([tx+i,ty+j,Math.hypot(i-3.5,j-3.5)]);o.sort((p,q)=>p[2]-q[2]);for(const [i,j] of o)tile(l,i,j);l.now=true}
    // 창 가운데에서 직선으로 편 변환. 창이 바뀔 때 사진과 함께 바꾼다
    if(l.now||l.dirty&&performance.now()-up>180){if(l.now){const m=[(tx+N/2)/n,(ty+N/2)/n],f=n/N;l.C=[x,y,(c[0]*n-tx)/N,1-(c[1]*n-ty)/N];l.M=[(a[0]-c[0])*f/e,(b[0]-c[0])*f/e,-(a[1]-c[1])*f/e,-(b[1]-c[1])*f/e];SU.uSC.value[l.i].set(...l.C);SU.uSM.value[l.i].set(...l.M)}l.now=l.dirty=false;l.t.needsUpdate=true;up=performance.now();S.fresh=true}}}
- S.setKey=(k,save)=>{S.key=clean(k);S.ok=S.bad=0;cache.clear();lv.forEach(l=>l.id='');if(save)try{S.key?localStorage.setItem(K,S.key):localStorage.removeItem(K)}catch{}}
- S.init=async()=>{let k='';try{k=localStorage.getItem(K)||''}catch{}if(!k)try{k=(await(await fetch(D+'../vworld.json')).json()).key||''}catch{}S.setKey(k);return!!S.key}
+ S.setKey=k=>{S.key=clean(k);S.ok=S.bad=0;cache.clear();lv.forEach(l=>l.id='');}
+ S.init=async()=>{try{localStorage.removeItem('vworld-key')}catch{}let k='';try{k=(await(await fetch(D+'../vworld.json',{cache:'no-cache'})).json()).key||''}catch{}S.setKey(k);return!!S.key}
  return S}
