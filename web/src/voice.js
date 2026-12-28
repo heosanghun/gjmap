@@ -4,7 +4,7 @@ const NUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,
 const D123={1:1,2:2,3:3,일:1,이:2,삼:3,원:1,투:2,쓰리:3,둘:2,셋:3,하나:1}
 const ON=/켜|보여|보이게|표시|나타|띄워|틀어/,OFF=/꺼|끄|숨겨|숨기|없애|안보이|지워|가려|빼/,FIND=/찾아|찾기|찾고|검색|어디/
 const MODES=[['수압',1],['압력',1],['유속',2],['속도',2],['관경',3],['굵기',3],['급수구역',4],['유량',0]]
-const TOG=[['trans',/송수관|공급관/,'송수관'],['distr',/배수관/,'배수관'],['bld',/건물|빌딩/,'건물'],['str',/차선|신호등|표지판|가로등|횡단보도/,'차선과 신호등'],['roads',/도로/,'도로'],['bd',/경계|테두리/,'경계'],['lab',/이름표|라벨|이름|글자/,'이름표'],['sun',/햇빛|햇볕|태양/,'시각에 맞춘 햇빛'],['q',/그늘|그림자/,'고품질 그늘']]
+const TOG=[['trans',/송수관|공급관/,'송수관'],['distr',/배수관/,'배수관'],['bld',/건물|빌딩/,'건물'],['str',/차선|신호등|표지판|가로등|횡단보도/,'차선과 신호등'],['roads',/도로/,'도로'],['sat',/위성|항공사진/,'위성사진'],['tree',/나무|숲/,'나무'],['bd',/경계|테두리/,'경계'],['lab',/이름표|라벨|이름|글자/,'이름표'],['sun',/햇빛|햇볕|태양/,'시각에 맞춘 햇빛'],['q',/그늘|그림자/,'고품질 그늘']]
 export function parse(raw,ctx){
  let t=raw.toLowerCase().replace(/[.,!?~·"'%]/g,m=>m==='%'?'퍼센트':'').replace(/\s+/g,''),o=[],m;const has=r=>r.test(t),amt=has(/많이|크게돌|확|훨씬|더욱/)?2.2:has(/조금|살짝|약간/)?.4:1
  if(has(/마이크(를)?(꺼|끄|종료)|그만들어|음성(을)?(꺼|끄|종료)|음성인식(을)?(꺼|끄)/))return[{k:'mic'}]
@@ -55,7 +55,7 @@ export function parse(raw,ctx){
  else if(rot&&!sc){if(has(/계속|빙글|한바퀴|자동/)||!L&&!Rr)o.push({k:'spin',v:L?1:-1});else o.push({k:'cam',az:(L?1:-1)*.7*amt})}
  else if(has(/재생|시간(을)?(흐르|돌|움직)|물(을)?(흘려|흐르게)|시작/)&&!sc&&!tm)o.push({k:'play'})
  if(has(/확대|가까이|줌인|당겨|다가|크게보/))o.push({k:'cam',z:1/(1+.8*amt)});else if(has(/축소|멀리|줌아웃|물러|작게보|뒤로빠/))o.push({k:'cam',z:1+.8*amt})
- if(has(/위에서|내려다|수직|평면/))o.push({k:'cam',pol:.03});else if(has(/옆에서|눕혀|낮게|비스듬|지평|땅높이/))o.push({k:'cam',pol:has(/비스듬/)?.85:1.32})
+ if(has(/지도처럼|지도로보|지도보기/))o.push({k:'cam',pol:.03,face:0});else if(has(/위에서|내려다|수직|평면/))o.push({k:'cam',pol:.03});else if(has(/옆에서|눕혀|낮게|비스듬|지평|땅높이/))o.push({k:'cam',pol:has(/비스듬/)?.85:1.32})
  if(m=t.match(/(북|동|남|서)쪽(을|으로)?(봐|바라|보기|보여|향)/))o.push({k:'cam',face:{북:0,동:-Math.PI/2,남:Math.PI,서:Math.PI/2}[m[1]]})
  else if(mv&&(m=t.match(/(북|동|남|서)쪽/)))o.push({k:'cam',wx:{동:.5,서:-.5}[m[1]]*amt||0,wy:{북:.5,남:-.5}[m[1]]*amt||0})
  if(mv&&!rot){const f=has(/위로|위쪽|앞으로|앞쪽|전진/)&&!tm?1:has(/아래로|아래쪽|뒤로|뒤쪽|후진/)&&!has(/뒤로빠/)?-1:0;if((L||Rr||f)&&!sl)o.push({k:'cam',r:(Rr?1:L?-1:0)*.45*amt,f:f*.45*amt})}
@@ -63,7 +63,7 @@ export function parse(raw,ctx){
  if(!o.length&&go){const q=raw.replace(/[.,!?]/g,'').replace(/\s*(으로|로|에|을|를)?\s*(좀\s*)?(이동|가자|가\s?줘|가\s?봐|가\s?보|데려|보여|비춰|날아|선택|열어|가$).*$/,'').trim();if(q.length>1)o.push({k:'find',q})}
  return o}
 const ro=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(/[136]$/.test(w)&&!/3$/.test(w)?(/6$/.test(w)?'으로':'로'):/3$/.test(w)?'으로':c>=0&&c<11172&&c%28&&c%28!==8?'으로':'로')}
-export const HELP=[['장소',''],['화면','"확대", "조금 멀리", "왼쪽으로 이동", "오른쪽으로 돌려", "위에서 보기", "교차로 보기", "북쪽 봐", "계속 돌려", "멈춰"'],['소블록','"B2 누수 보여줘", "유향 반전", "정상으로"'],['색','"수압 보여줘", "유량", "유속", "관경", "급수구역"'],['표시','"건물 꺼", "이름표 켜", "도로 숨겨", "신호등 꺼", "송수관 꺼", "배수관 켜", "경계 꺼", "그늘 꺼"'],['땅속','"땅 파서 보기", "다시 덮어", "비침 50%", "도시 더 흐리게"'],['시간','"오후 3시", "두 시간 뒤", "재생", "멈춰", "야경 보여줘"'],['기타','"출처 보여줘", "닫아", "도움말", "마이크 꺼"']]
+export const HELP=[['장소',''],['화면','"확대", "조금 멀리", "왼쪽으로 이동", "오른쪽으로 돌려", "위에서 보기", "지도처럼 보기", "교차로 보기", "북쪽 봐", "계속 돌려", "멈춰"'],['소블록','"B2 누수 보여줘", "유향 반전", "정상으로"'],['색','"수압 보여줘", "유량", "유속", "관경", "급수구역"'],['표시','"건물 꺼", "이름표 켜", "도로 숨겨", "신호등 꺼", "송수관 꺼", "배수관 켜", "경계 꺼", "그늘 꺼"'],['땅속','"땅 파서 보기", "다시 덮어", "비침 50%", "도시 더 흐리게"'],['시간','"오후 3시", "두 시간 뒤", "재생", "멈춰", "야경 보여줘"'],['기타','"출처 보여줘", "닫아", "도움말", "마이크 꺼"']]
 export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$('#mic'),cap=$('#say'),ctx={blocks:N.blocks.map(b=>b.id),tanks:N.tanks.map(t=>t.name),plants:N.plants.map(p=>p.name),boosters:(N.boosters||[]).map(b=>b.name),areas:N.areas,city:C.name,others:Object.keys(CITIES).filter(k=>k!==CITY).map(k=>({id:k,name:CITIES[k].name})),peak:C.peak,gu:new RegExp(Object.keys(M.base.gu).sort((a,b)=>b.length-a.length).join('|'))}
  let hide;const say=(h,r,keep)=>{cap.replaceChildren();if(h){const b=document.createElement('b');b.textContent=h;cap.append(b)}if(r){const s=document.createElement('span');s.textContent=r;cap.append(s)}cap.hidden=false;clearTimeout(hide);if(!keep)hide=setTimeout(()=>{on?say('','듣고 있습니다. "도움말"이라고 말하면 명령을 보여 줍니다.',true):cap.hidden=true},5000)}
  const set=(e,v)=>{if(e.type==='checkbox')e.checked=v;else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))},click=s=>$(s).click(),cen=r=>{const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);return[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2]}
