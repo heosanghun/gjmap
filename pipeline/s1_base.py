@@ -32,6 +32,13 @@ f=LinearNDInterpolator(pts,zs); t('delaunay')
 X,Y=np.meshgrid(x0+np.arange(w)*CELL,y0+np.arange(h)*CELL)
 Z=f(X,Y); bad=~np.isfinite(Z)
 if bad.any(): Z[bad]=zs[cKDTree(pts).query(np.column_stack([X[bad],Y[bad]]))[1]]
+if bad.mean()>.05:
+    # 등고선이 시 경계까지만 있는 도시: 경계 밖은 안쪽 높이를 부드럽게 늘인 추정값으로 채운다
+    out=~shapely.contains_xy(city.buffer(60),X,Y); out[out]&=cKDTree(pts).query(np.column_stack([X[out],Y[out]]),distance_upper_bound=150)[0]>150
+    F=np.zeros_like(Z); W=np.zeros_like(Z); k_=(~out).astype(float); a_=np.where(out,0,Z)
+    for s_ in(4,12,36,110):
+        w_=gaussian_filter(k_,s_); F+=gaussian_filter(a_,s_)/np.maximum(w_,1e-9)*w_*(1-W); W+=w_*(1-W)
+    Z=np.where(out,F/np.maximum(W,1e-9),Z)
 Z=gaussian_filter(Z,0.8).astype(np.float32); t('grid',Z.shape,Z.min(),Z.max(),'filled',int(bad.sum()))
 np.savez(os.path.join(CACHE,'terrain.npz'),z=Z,o=np.array([x0,y0]))
 ins=shapely.contains_xy(city.buffer(0),X,Y)
@@ -39,5 +46,5 @@ save_gz('terrain.bgz',np.concatenate([np.clip(np.round(Z*10)+1000,0,65535).astyp
 def rings(g,s=8):
     g=shapely.simplify(g,s); return [np.round(shapely.get_coordinates(p.exterior),1).tolist() for p in shapely.get_parts(g) if p.area>2e4]
 json.dump({'w':w,'h':h,'x0':x0,'y0':y0,'cell':CELL,'zmin':float(Z.min()),'zmax':float(Z[ins].max()),'contour_pts':int(len(pts)),
-  'area_km2':round(city.area/1e6,2),'gu':{k:rings(v) for k,v in gu.items()}},open(os.path.join(CACHE,'base.json'),'w',encoding='utf-8'),ensure_ascii=False)
+  'area_km2':round(city.area/1e6,2),'outside_estimated':bool(bad.mean()>.05),'gu':{k:rings(v) for k,v in gu.items()}},open(os.path.join(CACHE,'base.json'),'w',encoding='utf-8'),ensure_ascii=False)
 import pickle; pickle.dump({'gu':gu,'city':city,'dong':list(zip(C,N,G))},open(os.path.join(CACHE,'admin.pkl'),'wb')); t('done')

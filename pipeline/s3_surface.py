@@ -56,5 +56,5 @@ def run(name,paths,lift,t):
     a=float(shapely.area(P).sum()/1e6); t(name,'tri',sum(x['ni'] for x in tl)//3,'gz',save_gz(name+'.bgz',bytes(buf)),'km2',round(a,2))
     return {'tiles':tl,'area_km2':round(a,2),'count':len(P)}
 if __name__=='__main__':
-    t=T(); r={'roads':run('roads',find('*실폭도로*.zip','TL_SPRD_RW*.shp'),0.35,t),'water':run('water',find('*E0032111*.zip','*실폭하천*.zip','*E0032111*.shp'),0.2,t)}
+    t=T(); r={'roads':run('roads',find('*실폭도로*.zip','TL_SPRD_RW*.shp'),0.35,t),'water':run('water',find('*E0032111*.zip','*실폭하천*.zip','*E0032111*.shp',shared=True),0.2,t)}
     json.dump(r,open(os.path.join(CACHE,'surface.json'),'w'))

@@ -5,20 +5,23 @@ import numpy as np, shapely, pyogrio
 from pyogrio import raw
 from pyproj import CRS, Transformer
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RAW=os.environ.get('GW_RAW',os.path.join(ROOT,'data','raw'))
-CACHE=os.environ.get('GW_CACHE',os.path.join(ROOT,'data','cache'))
-OUT=os.environ.get('GW_OUT',os.path.join(ROOT,'web','public','data'))
+CITY=os.environ.get('CITY','gwangju'); CT=json.load(open(os.path.join(ROOT,'pipeline','cities.json'),encoding='utf-8'))[CITY]
+RAW=os.environ.get('GW_RAW',os.path.join(ROOT,'data',CT['raw']))
+CACHE=os.environ.get('GW_CACHE',os.path.join(ROOT,'data',CT['cache']))
+OUT=os.environ.get('GW_OUT',os.path.join(ROOT,'web','public',CT['out']))
 EPSG=5186
 _ll=Transformer.from_crs(4326,EPSG,always_xy=True)
-O=np.round(np.array(_ll.transform(126.8514,35.1601)))      # 원점: 시청 부근
-GU={'12210':'동구','12240':'서구','12270':'남구','12300':'북구','12330':'광산구',
-    '29110':'동구','29140':'서구','29155':'남구','29170':'북구','29200':'광산구'}
+O=np.round(np.array(_ll.transform(*CT['center'])))      # 원점: 시청 부근
+GU=CT['gu']
 CELL=25.0
 def ll2xy(lon,lat):
     x,y=_ll.transform(lon,lat); return np.array([x-O[0],y-O[1]]).T
-def find(*pats):
+def find(*pats,shared=False):
+    """shared: 전국 파일이라 도시 폴더에 없으면 data/raw에서 찾는다"""
     r=[]
-    for p in pats: r+=glob.glob(os.path.join(RAW,'**',p),recursive=True)
+    for d in [RAW]+([os.path.join(ROOT,'data','raw')] if shared else []):
+        for p in pats: r+=glob.glob(os.path.join(glob.escape(d),'**',p),recursive=True)
+        if r: break
     return sorted(set(r))
 def layers(paths):
     """zip/shp 목록 -> pyogrio 경로"""

@@ -1,6 +1,7 @@
 export async function bin(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);let b=await r.arrayBuffer();const h=new Uint8Array(b,0,2);if(h[0]===31&&h[1]===139)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return b}
 export const jz=async u=>JSON.parse(new TextDecoder().decode(await bin(u)))
-export const D=import.meta.env.VITE_DATA||'./data/'
+import {C} from './cities.js'
+export const D=(import.meta.env.VITE_DATA||'./')+C.dir
 export function ground(base,buf){const {w,h,x0,y0,cell}=base,q=new Uint16Array(buf,0,w*h),ins=new Uint16Array(buf,w*h*2,w*h),z=new Float32Array(w*h);for(let i=0;i<z.length;i++)z[i]=(q[i]-1000)/10
  const at=(x,y)=>{let u=Math.min(Math.max((x-x0)/cell,0),w-1.001),v=Math.min(Math.max((y-y0)/cell,0),h-1.001);const i=u|0,j=v|0,a=u-i,b=v-j,k=j*w+i;return a+b<=1?z[k]+a*(z[k+1]-z[k])+b*(z[k+w]-z[k]):z[k+w+1]+(1-a)*(z[k+w]-z[k+w+1])+(1-b)*(z[k+1]-z[k+w+1])}
  return{z,ins,at,...base}}

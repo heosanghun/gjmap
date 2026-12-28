@@ -1,9 +1,10 @@
+import {CITIES,CITY,C,goCity} from './cities.js'
 // 음성 조작. parse()는 말 -> 명령 목록(순수 함수), voice()는 마이크와 실행을 맡는다
 const NUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10,열한:11,열두:12},NS='열두|열한|열|다섯|여섯|일곱|여덟|아홉|한|두|세|네|\\d{1,2}',num=s=>NUM[s]??+s
 const D123={1:1,2:2,3:3,일:1,이:2,삼:3,원:1,투:2,쓰리:3,둘:2,셋:3,하나:1}
 const ON=/켜|보여|보이게|표시|나타|띄워|틀어/,OFF=/꺼|끄|숨겨|숨기|없애|안보이|지워|가려|빼/,FIND=/찾아|찾기|찾고|검색|어디/
 const MODES=[['수압',1],['압력',1],['유속',2],['속도',2],['관경',3],['굵기',3],['급수구역',4],['유량',0]]
-const TOG=[['trans',/송수관/,'송수관'],['distr',/배수관/,'배수관'],['bld',/건물|빌딩/,'건물'],['roads',/도로/,'도로'],['bd',/경계|테두리/,'경계'],['lab',/이름표|라벨|이름|글자/,'이름표'],['sun',/햇빛|햇볕|태양/,'시각에 맞춘 햇빛'],['q',/그늘|그림자/,'고품질 그늘']]
+const TOG=[['trans',/송수관|공급관/,'송수관'],['distr',/배수관/,'배수관'],['bld',/건물|빌딩/,'건물'],['str',/차선|신호등|표지판|가로등|횡단보도/,'차선과 신호등'],['roads',/도로/,'도로'],['bd',/경계|테두리/,'경계'],['lab',/이름표|라벨|이름|글자/,'이름표'],['sun',/햇빛|햇볕|태양/,'시각에 맞춘 햇빛'],['q',/그늘|그림자/,'고품질 그늘']]
 export function parse(raw,ctx){
  let t=raw.toLowerCase().replace(/[.,!?~·"'%]/g,m=>m==='%'?'퍼센트':'').replace(/\s+/g,''),o=[],m;const has=r=>r.test(t),amt=has(/많이|크게돌|확|훨씬|더욱/)?2.2:has(/조금|살짝|약간/)?.4:1
  if(has(/마이크(를)?(꺼|끄|종료)|그만들어|음성(을)?(꺼|끄|종료)|음성인식(을)?(꺼|끄)/))return[{k:'mic'}]
@@ -11,20 +12,23 @@ export function parse(raw,ctx){
  if(has(FIND)){const q=raw.replace(/[.,!?]/g,'').replace(/\s*(을|를|이|가|은|는)?\s*(좀\s*)?(찾아|찾기|찾고|검색|어디).*$/,'').replace(/^(건물|빌딩|장소|주소)\s+(이름\s+)?/,'').trim();if(q)return[{k:'find',q}]}
  // 장소
  const go=has(/이동|가자|가줘|가봐|가보|로가|데려|보여|비춰|날아|선택|열어/);let place=false
- const area=has(/북구/)?'A':has(/서구/)?'B':null
+ const at=ctx.areas.findIndex(a=>t.includes(a.gu)),area=at<0?null:ctx.areas[at].id,dong=ctx.areas.findIndex(a=>t.includes(a.dong.replace(/동$/,'')))
+ for(const c of ctx.others)if(t.includes(c.name)&&go){o.push({k:'city',id:c.id});return o}
  m=t.match(/(에이|a|비|b|삐|v)(?:소?블[록럭])?-?(1|2|3|일|이|삼|원|투|쓰리|둘|셋|하나)(?!\d|0|시|분|퍼)/);let blk=-1
  if(m&&!(/^(비|삐)$/.test(m[1])&&/^(일|이)$/.test(m[2])&&!has(/블[록럭]|누수|반전|정상|이동|보여|가/)))blk=ctx.blocks.indexOf((/에이|a/.test(m[1])?'A':'B')+D123[m[2]])
  if(blk<0&&(m=t.match(/(?:([1-6])번?째?|(첫|두|세|네|다섯|여섯)번째?)소?블[록럭]|소?블[록럭]([1-6])번?/))){let n=+(m[1]||m[3]||0)||{첫:1,두:2,세:3,네:4,다섯:5,여섯:6}[m[2]];blk=area?ctx.blocks.indexOf(area+n):n-1}
  if(blk>=0&&blk<ctx.blocks.length){o.push({k:'block',i:blk});place=true}
  if(!place)for(const [i,x] of ctx.tanks.entries())if(t.includes(x.replace(/\s/g,''))||t.includes(x.replace(/\d?배수지$/,'')+'배수지')){o.push({k:'tank',i});place=true;break}
  if(!place)for(const [i,x] of ctx.plants.entries())if(t.includes(x)||t.includes(x.replace('정수장','')+'정수')){o.push({k:'plant',i});place=true;break}
- if(!place&&has(/무등산/)){o.push({k:'mt'});place=true}
- if(!place&&has(/전체|전부다|처음(으로|화면)|초기화면|광주(시)?(로|를)?(보여|이동|가)/)&&!TOG.some(x=>has(x[1]))){o.push({k:'all'});place=true}
+ if(!place)for(const [i,x] of (ctx.boosters||[]).entries())if(t.includes(x.replace(/\s/g,''))){o.push({k:'boost',i});place=true;break}
+ if(!place&&has(/교차로|사거리|네거리|거리(보기|모습|풍경)|신호등(보러|으로|쪽)/)&&(go||has(/보기|모습|풍경/))){o.push({k:'cross'});place=true}
+ if(!place&&ctx.peak?.re.test(t)){o.push({k:'mt'});place=true}
+ if(!place&&(has(/전체|전부다|처음(으로|화면)|초기화면|도시전체/)||new RegExp(ctx.city+'(시)?(로|를)?(보여|이동|가)').test(t))&&!TOG.some(x=>has(x[1]))){o.push({k:'all'});place=true}
  // 누수, 유향 반전, 정상
  const sc=has(/누수|물새|새는/)&&!has(/누수(를)?(꺼|끄|멈|중지|해제)/)?'leak':has(/유향|반전|역류|거꾸로흐/)?'rev':has(/정상(상태|으로|보기|운영|$|보여|재생)|누수(를)?(꺼|끄|멈|중지|해제)/)&&!has(/산정상/)?'base':null
  if(sc){if(!place&&area){o.push({k:'block',i:ctx.blocks.indexOf(area+'1')});place=true}o.push({k:'scen',s:sc})}
- if(!place&&has(/생활권|본촌|금호동/)&&(area||has(/본촌|금호/))){o.push({k:'area',i:(area||(has(/본촌/)?'A':'B'))==='A'?0:1});place=true}
- if(!place&&(m=t.match(/광산구|동구|서구|남구|북구/))&&t.replace(/광산구|동구|서구|남구|북구/,'').replace(/로|으로|를|을|좀|이동|가자|가줘|가|보여|줘|해|주세요|봐|비춰/g,'').length<2){o.push({k:'gu',g:m[0]});place=true}
+ if(!place&&(has(/생활권/)&&(at>=0||dong>=0)||dong>=0&&go)){o.push({k:'area',i:at>=0?at:dong});place=true}
+ if(!place&&(m=t.match(ctx.gu))&&t.replace(ctx.gu,'').replace(/로|으로|를|을|좀|이동|가자|가줘|가|보여|줘|해|주세요|봐|비춰/g,'').length<2){o.push({k:'gu',g:m[0]});place=true}
  // 시각
  let tm=false
  if(m=t.match(new RegExp(`(${NS})시간(뒤|후|앞|이후|전|이전)`))){o.push({k:'dt',v:num(m[1])*(/전/.test(m[2])?-1:1)});tm=true}
@@ -59,8 +63,8 @@ export function parse(raw,ctx){
  if(!o.length&&go){const q=raw.replace(/[.,!?]/g,'').replace(/\s*(으로|로|에|을|를)?\s*(좀\s*)?(이동|가자|가\s?줘|가\s?봐|가\s?보|데려|보여|비춰|날아|선택|열어|가$).*$/,'').trim();if(q.length>1)o.push({k:'find',q})}
  return o}
 const ro=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return w+(/[136]$/.test(w)&&!/3$/.test(w)?(/6$/.test(w)?'으로':'로'):/3$/.test(w)?'으로':c>=0&&c<11172&&c%28&&c%28!==8?'으로':'로')}
-export const HELP=[['장소','"B2 보여줘", "북구 생활권으로 가", "송하배수지로 이동", "시청 찾아줘", "광주 전체"'],['화면','"확대", "조금 멀리", "왼쪽으로 이동", "오른쪽으로 돌려", "위에서 보기", "북쪽 봐", "계속 돌려", "멈춰"'],['소블록','"B2 누수 보여줘", "유향 반전", "정상으로"'],['색','"수압 보여줘", "유량", "유속", "관경", "급수구역"'],['표시','"건물 꺼", "이름표 켜", "도로 숨겨", "송수관 꺼", "배수관 켜", "경계 꺼", "그늘 꺼"'],['땅속','"땅 파서 보기", "다시 덮어", "비침 50%", "도시 더 흐리게"'],['시간','"오후 3시", "두 시간 뒤", "재생", "멈춰", "야경 보여줘"'],['기타','"출처 보여줘", "닫아", "도움말", "마이크 꺼"']]
-export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$('#mic'),cap=$('#say'),ctx={blocks:N.blocks.map(b=>b.id),tanks:N.tanks.map(t=>t.name),plants:N.plants.map(p=>p.name)}
+export const HELP=[['장소',''],['화면','"확대", "조금 멀리", "왼쪽으로 이동", "오른쪽으로 돌려", "위에서 보기", "교차로 보기", "북쪽 봐", "계속 돌려", "멈춰"'],['소블록','"B2 누수 보여줘", "유향 반전", "정상으로"'],['색','"수압 보여줘", "유량", "유속", "관경", "급수구역"'],['표시','"건물 꺼", "이름표 켜", "도로 숨겨", "신호등 꺼", "송수관 꺼", "배수관 켜", "경계 꺼", "그늘 꺼"'],['땅속','"땅 파서 보기", "다시 덮어", "비침 50%", "도시 더 흐리게"'],['시간','"오후 3시", "두 시간 뒤", "재생", "멈춰", "야경 보여줘"'],['기타','"출처 보여줘", "닫아", "도움말", "마이크 꺼"']]
+export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$('#mic'),cap=$('#say'),ctx={blocks:N.blocks.map(b=>b.id),tanks:N.tanks.map(t=>t.name),plants:N.plants.map(p=>p.name),boosters:(N.boosters||[]).map(b=>b.name),areas:N.areas,city:C.name,others:Object.keys(CITIES).filter(k=>k!==CITY).map(k=>({id:k,name:CITIES[k].name})),peak:C.peak,gu:new RegExp(Object.keys(M.base.gu).sort((a,b)=>b.length-a.length).join('|'))}
  let hide;const say=(h,r,keep)=>{cap.replaceChildren();if(h){const b=document.createElement('b');b.textContent=h;cap.append(b)}if(r){const s=document.createElement('span');s.textContent=r;cap.append(s)}cap.hidden=false;clearTimeout(hide);if(!keep)hide=setTimeout(()=>{on?say('','듣고 있습니다. "도움말"이라고 말하면 명령을 보여 줍니다.',true):cap.hidden=true},5000)}
  const set=(e,v)=>{if(e.type==='checkbox')e.checked=v;else e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))},click=s=>$(s).click(),cen=r=>{const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]);return[(Math.min(...xs)+Math.max(...xs))/2,(Math.min(...ys)+Math.max(...ys))/2]}
  const clock=()=>$('#clock').textContent,cur=()=>{const b=$('#views [data-b][aria-pressed=true]');return b?+b.dataset.b:-1},uncut=()=>{if(st.cut)click('#cut')}
@@ -68,14 +72,17 @@ export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$
  const run=async c=>{switch(c.k){
   case'block':uncut();click(`#views [data-b="${c.i}"]`);return`소블록 ${ro(ctx.blocks[c.i])} 이동했습니다`
   case'area':uncut();click(`#views [data-v="${c.i}"]`);return`${N.areas[c.i].gu} 생활권으로 이동했습니다`
-  case'all':uncut();click('#views [data-v="all"]');return'광주 전체를 보여 드립니다'
+  case'all':uncut();click('#views [data-v="all"]');return`${C.name} 전체를 보여 드립니다`
   case'gu':{uncut();I.clear();const [x,y]=cen(M.base.gu[c.g][0]);A.go(x,y,9500,.8,.3);return`${c.g}로 이동했습니다`}
   case'tank':case'plant':{uncut();I.clear();const p=(c.k==='tank'?N.tanks:N.plants)[c.i];A.go(p.p[0],p.p[1],c.k==='tank'?520:900,.9,.4);return`${ro(p.name)} 이동했습니다`}
-  case'mt':uncut();I.clear();A.go(14375,-3975,6500,1.05,.9);return'무등산으로 이동했습니다'
+  case'boost':{uncut();I.clear();const p=N.boosters[c.i];A.go(p.p[0],p.p[1],260,.95,.4);return`${ro(p.name)} 이동했습니다`}
+  case'cross':{const n=I.cross();return n?`가까운 교차로로 이동했습니다. ${n}`:'신호 교차로를 찾지 못했습니다'}
+  case'mt':uncut();I.clear();A.go(...C.peak.at);return`${ro(C.peak.name)} 이동했습니다`
+  case'city':setTimeout(()=>goCity(c.id),700);return`${CITIES[c.id].name} 화면을 엽니다`
   case'find':{uncut();say('',`"${c.q}" 찾는 중입니다`,true);$('#find').value=c.q;const h=await I.search(c.q);if(!h.length)return`"${c.q}" 이름의 건물이나 주소를 찾지 못했습니다`;$('#hits button').click();return`${ro(h[0].name)} 이동했습니다`}
   case'scen':{let i=cur(),n='';if(i<0){i=0;run({k:'block',i});n=`소블록 ${ctx.blocks[0]}에서 `}A.scenario(i,c.s);I.block(i);return n+{leak:'누수 상황을 보여 드립니다',rev:'유향 반전 상황을 보여 드립니다',base:'정상 상태로 돌렸습니다'}[c.s]}
   case'mode':click(`#mode [data-m="${c.i}"]`);return`수도관을 ${['유량','수압','유속','관경','급수구역'][c.i]} 색으로 보여 드립니다`
-  case'tog':set($(`#left [data-k="${c.id}"]`),c.on);return`${c.n} ${c.on?'켬':'끔'}`
+  case'tog':set($(`#left [data-k="${c.id}"]`),c.on);return`${c.id==='trans'&&N.mains_virtual?'배수지 공급관':c.n} ${c.on?'켬':'끔'}`
   case'slide':{const e=$('#'+c.id),v=Math.max(0,Math.min(1,c.v??+e.value+c.d));set(e,v);return`${c.id==='xr'?'수도관 비침':'도시 흐리게'} ${Math.round(v*100)}%`}
   case'cut':if(st.cut!==c.on)click('#cut');return c.on?'화면 가운데 땅을 팠습니다':'땅을 다시 덮었습니다'
   case'time':case'dt':{if(c.sun)set($('#left [data-k="sun"]'),true);const h=((c.k==='dt'?st.h+c.v:c.h)%24+24)%24;set($('#hour'),h);return`시각을 ${clock()}로 맞췄습니다`}
@@ -84,7 +91,7 @@ export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$
   case'spin':uncut();A.halt();st.spin=c.v;return'화면을 계속 돌립니다. "멈춰"라고 하면 섭니다'
   case'src':click('#src');return'출처를 보여 드립니다'
   case'close':I.clear();return'닫았습니다'
-  case'help':I.panel(`<h2>음성 명령</h2><dl class="vh">${HELP.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><p class="note">비슷하게 말해도 알아듣습니다. "B2 누수 보여 주고 확대해 줘"처럼 이어서 말해도 됩니다. 키보드 M으로도 마이크를 켜고 끕니다.</p><p class="note">말소리는 브라우저의 음성 인식 기능이 글자로 바꿉니다. 크롬과 엣지는 이때 소리를 자기 회사 서버로 보냅니다. 이 사이트는 소리를 저장하지 않습니다.</p>`);return'할 수 있는 말을 보여 드립니다'
+  case'help':I.panel(`<h2>음성 명령</h2><dl class="vh">${HELP.map(([a,b])=>[a,a==='장소'?`"B2 보여줘", "${N.areas[0].gu} 생활권으로 가", "${N.tanks[0].name}로 이동", "시청 찾아줘", "${C.name} 전체", "${ctx.others[0].name} 보여줘"`:b]).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><p class="note">비슷하게 말해도 알아듣습니다. "B2 누수 보여 주고 확대해 줘"처럼 이어서 말해도 됩니다. 키보드 M으로도 마이크를 켜고 끕니다.</p><p class="note">말소리는 브라우저의 음성 인식 기능이 글자로 바꿉니다. 크롬과 엣지는 이때 소리를 자기 회사 서버로 보냅니다. 이 사이트는 소리를 저장하지 않습니다.</p>`);return'할 수 있는 말을 보여 드립니다'
   case'mic':stop();return'마이크를 껐습니다'
   default:return cam(c)}}
  const command=async(alts,quiet)=>{let best=alts[0].trim(),cs=[];for(const a of alts){const p=parse(a,ctx);if(p.length){best=a.trim();cs=p;break}}
