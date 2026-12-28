@@ -4,11 +4,16 @@ import struct, collections
 t=T(); gr=Ground(); base=json.load(open(os.path.join(CACHE,'base.json'),encoding='utf-8'))
 cols=['A3','A4','A5','A8','A9','A11','A12','A13','A14','A16','A24','A25','A26','A27','A22']
 gs=[];fs=[]
-for p in layers(find('AL_D010*.zip','AL_D010*.shp','*GIS건물통합정보*.zip')):
-    fl=pyogrio.read_info(p)['fields']; assert 'A16' in fl,fl
-    b=(base['x0'],base['y0'],base['x0']+base['w']*CELL,base['y0']+base['h']*CELL)
-    g,f=read(p,columns=cols,bbox=b); k=np.isin([str(c)[:5] for c in f['A3']],list(GU))&~shapely.is_missing(g)
-    gs.append(g[k]);fs.append({c:np.asarray(v)[k] for c,v in f.items()}); t(p,len(g),'광주',int(k.sum()))
+import pickle, hashlib
+src_=layers(find('AL_D010*.zip','AL_D010*.shp','*GIS건물통합정보*.zip')); key=hashlib.md5(repr([(p,os.path.getmtime(p.replace('/vsizip/','').split('.zip')[0]+('.zip' if '.zip' in p else ''))) for p in src_]).encode()).hexdigest(); cf=os.path.join(CACHE,'bld_src.pkl')
+if os.path.exists(cf) and (c_:=pickle.load(open(cf,'rb')))['key']==key: gs,fs=[shapely.from_wkb(w) for w in c_['g']],c_['f']; t('광주 건물 캐시 사용')
+else:
+    for p in layers(find('AL_D010*.zip','AL_D010*.shp','*GIS건물통합정보*.zip')):
+        fl=pyogrio.read_info(p)['fields']; assert 'A16' in fl,fl
+        b=(base['x0'],base['y0'],base['x0']+base['w']*CELL,base['y0']+base['h']*CELL)
+        g,f=read(p,columns=cols,bbox=b); k=np.isin([str(c)[:5] for c in f['A3']],list(GU))&~shapely.is_missing(g)
+        gs.append(g[k]);fs.append({c:np.asarray(v)[k] for c,v in f.items()}); t(p,len(g),'광주',int(k.sum()))
+    pickle.dump({'key':key,'g':[shapely.to_wkb(x) for x in gs],'f':fs},open(cf,'wb'),protocol=4)
 g=np.concatenate(gs); F={c:np.concatenate([f[c] for f in fs]) for c in fs[0]}
 num=lambda c:np.nan_to_num(np.array([float(v) if v not in(None,'') else 0 for v in F[c]]))
 H0=num('A16');fl=num('A26').astype(int);ub=num('A27').astype(int);use=np.array([str(v or '')[:2] for v in F['A8']])
@@ -29,6 +34,7 @@ cen=shapely.centroid(pr); cx,cy=shapely.get_x(cen),shapely.get_y(cen)
 tx=np.floor(cx/1000).astype(int);ty=np.floor(cy/1000).astype(int)
 ec_,ei_=shapely.get_coordinates(shapely.get_exterior_ring(pr),return_index=True); ez=gr(ec_[:,0],ec_[:,1]); es_=np.r_[0,np.cumsum(np.bincount(ei_,minlength=len(pr)))]; ni=shapely.get_num_interior_rings(pr)
 order=np.lexsort((tx,ty)); tiles={};buf=bytearray();attr=collections.defaultdict(dict); nv=0
+fl1=lambda v:round(float(np.nan_to_num(float(v or 0))),1)
 s=lambda v:'' if v is None or str(v)=='nan' else str(v)
 for k in order:
     a,b_=int(tx[k]),int(ty[k]); key=f'{a}_{b_}'
@@ -42,7 +48,7 @@ for k in order:
         q=np.round((c-[a*1000,b_*1000])*10).astype('<i2'); buf+=struct.pack('<H',len(q))+q.tobytes(); nv+=len(q)
     if len(buf)%2: buf+=b'\0'
     T_['n']+=1
-    attr[key].append([s(F['A24'][i]),s(F['A25'][i]),s(F['A4'][i]).split(' ',1)[-1]+' '+s(F['A5'][i]),s(F['A9'][i]),s(F['A11'][i]),round(float(H[i]),2),int(fl[i]),int(ub[i]),round(float(F['A12'][i] or 0),1),round(float(F['A14'][i] or 0),1),s(F['A13'][i]),int(src[i])])
+    attr[key].append([s(F['A24'][i]),s(F['A25'][i]),s(F['A4'][i]).split(' ',1)[-1]+' '+s(F['A5'][i]),s(F['A9'][i]),s(F['A11'][i]),round(float(H[i]),2),int(fl[i]),int(ub[i]),fl1(F['A12'][i]),fl1(F['A14'][i]),s(F['A13'][i]),int(src[i])])
 t('packed',len(buf),'verts',nv,'tiles',len(tiles)); sz=save_gz('buildings.bgz',bytes(buf))
 grp=collections.defaultdict(dict)
 for k,v in attr.items(): a,b_=map(int,k.split('_')); grp[f'{a//5}_{b_//5}'][k]=v

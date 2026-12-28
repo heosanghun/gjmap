@@ -24,15 +24,25 @@ im=np.asarray(Image.open(os.path.join(ROOT,'data/raw/waterworks/img_area.png')).
 fit={'method':'control','err_m':None}
 if not os.environ.get('GW_FIXTURE'):
     # 지도 바깥 경계선(회색)과 실제 시 경계를 맞춘다
-    from scipy.optimize import least_squares
-    r,gc,bb=im[...,0],im[...,1],im[...,2]; dark=(abs(r-gc)<14)&(abs(gc-bb)<14)&(r<150)&(r>70); yy,xx=np.nonzero(dark)
-    lines=shapely.union_all([shapely.boundary(g) for g in A['gu'].values()]); lp=shapely.get_coordinates(shapely.segmentize(lines,40))
-    lon,lat=TR.from_crs(EPSG,4326,always_xy=True).transform(lp[:,0]+O[0],lp[:,1]+O[1]); LM=np.column_stack(ll2m.transform(lon,lat)); LM=LM[::3]
+    r,gc,bb=im[...,0],im[...,1],im[...,2]; dark=(abs(r-gc)<30)&(abs(gc-bb)<30)&(r<175)&(r>70)
+    from scipy.ndimage import label
+    from scipy.ndimage import find_objects
+    lb,_n=label(dark,np.ones((3,3))); sz=np.bincount(lb.ravel()); ob=find_objects(lb)      # 길게 이어진 덩어리 = 경계선(글자 제외)
+    dark=np.isin(lb,[k+1 for k,o in enumerate(ob) if sz[k+1]>300 and max(o[0].stop-o[0].start,o[1].stop-o[1].start)>90])
+    yy,xx=np.nonzero(dark)
+    out_=max(shapely.get_parts(city.buffer(30).buffer(-30)),key=lambda p:p.area); lp=shapely.get_coordinates(shapely.segmentize(shapely.LineString(out_.exterior.coords),60))
+    lon,lat=TR.from_crs(EPSG,4326,always_xy=True).transform(lp[:,0]+O[0],lp[:,1]+O[1]); LM=np.column_stack(ll2m.transform(lon,lat)); LM=LM[::max(1,len(LM)//1500)]
     tree=cKDTree(np.column_stack([xx,yy]))
-    def res(q):
-        s=q[0]*par[0]; u=np.column_stack([(LM[:,0]-par[1]-q[1]*1000)/s,(par[2]+q[2]*1000-LM[:,1])/s]); return np.minimum(tree.query(u)[0],12)
-    best=min((least_squares(res,[k,dx,dy],x_scale=[.01,.3,.3],loss='soft_l1') for k in(.98,1,1.02) for dx in(-1,0,1) for dy in(-1,0,1)),key=lambda o:o.cost)
-    q=best.x; par=np.array([par[0]*q[0],par[1]+q[1]*1000,par[2]+q[2]*1000]); e=res(q); fit={'method':'boundary','err_m':round(float(np.median(e)*par[0]*np.cos(np.radians(35.15))),0),'p90_m':round(float(np.quantile(e,.9)*par[0]*.8176),0)}
+    P0=par.copy(); px=lambda q:np.column_stack([(LM[:,0]-P0[1])/(q[0]*P0[0])-q[1],(P0[2]-LM[:,1])/(q[0]*P0[0])-q[2]])
+    def res(q,cap=12.): return np.minimum(tree.query(px(q),distance_upper_bound=cap)[0],cap)
+    # 넓은 범위를 훑어 시작점을 고른 뒤 허용 거리를 줄여 가며 맞춘다
+    best=min(((k,dx,dy) for k in np.arange(.94,1.061,.02) for dx in range(-48,49,8) for dy in range(-48,49,8)),key=lambda q:res(q,25.)[::4].mean())
+    for cap in(25.,12.,6.):
+        for _ in range(3):
+            st_=[.004,1.5,1.5] if cap>6 else [.001,.4,.4]
+            best=min(((best[0]+i*st_[0],best[1]+j*st_[1],best[2]+k*st_[2]) for i in range(-4,5) for j in range(-4,5) for k in range(-4,5)),key=lambda q:res(q,cap)[::2].mean())
+    q=best; m=P0[0]*q[0]; par=np.array([m,P0[1]+q[1]*m,P0[2]-q[2]*m]); e=res(q,1e9)*m*np.cos(np.radians(35.15))
+    fit={'method':'boundary','err_m':round(float(np.median(e)),0),'p90_m':round(float(np.quantile(e,.9)),0),'scale':round(float(q[0]),4),'shift_px':[round(float(v),1) for v in q[1:]]}
 PAR=par; t('georef',fit,'m/px',round(par[0]*.8176,1))
 def region(xy):
     lon,lat=TR.from_crs(EPSG,4326,always_xy=True).transform(xy[:,0]+O[0],xy[:,1]+O[1]); X,Y=ll2m.transform(lon,lat)
@@ -82,12 +92,41 @@ if len(amb)==2 and where(TX[amb[0]])[0]=='서구' and where(TX[amb[1]])[0]!='서
 used=np.unique(np.r_[ea,eb]); nt=cKDTree(N[used]); zones=sorted({k['zone'] for k in TK}); Z={}
 for zn in zones:
     ii=[i for i,k in enumerate(TK) if k['zone']==zn]; xy=TX[ii].mean(0); vol=sum(TK[i]['vol'] for i in ii); d,j=nt.query(xy); Z[zn]={'vol':vol,'plant':TK[ii[0]]['plant'],'node':int(used[j]),'d':d,'xy':xy}
-cost=el*np.where(sw>=20,.75,np.where(sw>=10,.9,1.15)); Gm=sp.coo_matrix((np.r_[cost,cost],(np.r_[ea,eb],np.r_[eb,ea])),(len(N),)*2).tocsr()
-D=np.stack([dijkstra(Gm,indices=Z[k]['node']) for k in zones]); rg=region(N); pl=np.array([0 if Z[k]['plant']=='deoknam' else 1 for k in zones])
-pen=np.where((rg>=0)[None]&(pl[:,None]!=rg[None]),9000.,0.); nd=np.bincount(ea,de/2,len(N))+np.bincount(eb,de/2,len(N))
-tg=np.array([Z[k]['vol'] for k in zones],float)**.85; off=np.zeros(len(zones))
-for _ in range(120):
-    zi=np.argmin(D+pen+off[:,None],0); q=np.bincount(zi,nd,len(zones)); tt=tg/tg.sum()*nd.sum(); off+=350*np.clip(np.log((q+1)/(tt+1)),-1.5,1.5)
+cost=el*np.where(sw>=20,.75,np.where(sw>=10,.9,1.15)); pl=np.array([0 if Z[k]['plant']=='deoknam' else 1 for k in zones])
+# 배수지에서 관로를 따라 가까운 곳부터 넓힌다. 용량(목표 수요) 대비 덜 찬 구역이 먼저 넓힌다.
+# 공개 급수구역도에서 다른 정수장 색인 곳은 건너뛰고(배수지 1.5 km 안은 예외), 남은 곳은 마지막에 이웃 구역에 붙인다
+import heapq
+rn=region(N); nd=np.bincount(ea,de/2,len(N))+np.bincount(eb,de/2,len(N)); used=np.unique(np.r_[ea,eb])
+vol=np.array([Z[k]['vol'] for k in zones],float)**.85; tt=np.zeros(len(zones))
+for v in(0,1):
+    m=pl==v; share=nd[(rn==v)].sum()+nd[(rn<0)|(rn>1)].sum()/2; tt[m]=vol[m]/vol[m].sum()*share
+tt*=nd.sum()/tt.sum(); nb=[[] for _ in range(len(N))]
+for i,(a_,b_) in enumerate(zip(ea.tolist(),eb.tolist())): nb[a_].append((b_,cost[i]));nb[b_].append((a_,cost[i]))
+zi=np.full(len(N),-1); fr=[[] for _ in zones]; q=np.zeros(len(zones)); held=[]
+for i,k in enumerate(zones):
+    if zi[Z[k]['node']]>=0: raise SystemExit('배수지 두 곳이 같은 관로 끝에 붙음: '+k)
+    zi[Z[k]['node']]=i
+def push(i,n,d,free):
+    for m_,c in nb[n]:
+        if zi[m_]<0:
+            near=np.hypot(*(N[m_]-Z[zones[i]]['xy']))<1500
+            if free or near or rn[m_] in(-1,2) or rn[m_]==pl[i]: heapq.heappush(fr[i],(d+c,m_))
+            else: held.append((d+c,i,m_))
+for i,k in enumerate(zones): push(i,Z[k]['node'],0.,False); q[i]+=nd[Z[k]['node']]
+act=[(0.,i) for i in range(len(zones))]; heapq.heapify(act)
+while act:
+    _,i=heapq.heappop(act)
+    while fr[i] and zi[fr[i][0][1]]>=0: heapq.heappop(fr[i])
+    if not fr[i]: continue
+    d,n=heapq.heappop(fr[i]); zi[n]=i; q[i]+=nd[n]; push(i,n,d,False); heapq.heappush(act,(q[i]/tt[i],i))
+hp=[(d,n,i) for d,i,n in held]; heapq.heapify(hp); n0=int((zi[used]<0).sum())
+while hp:
+    d,n,i=heapq.heappop(hp)
+    if zi[n]>=0: continue
+    zi[n]=i
+    for m_,c in nb[n]:
+        if zi[m_]<0: heapq.heappush(hp,(d+c,m_,i))
+zi[zi<0]=0; t('색이 다른 곳에 붙인 절점',n0)
 # 연결이 끊긴 조각은 이웃 구역에 붙인다
 for _ in range(6):
     same=zi[ea]==zi[eb]; c2=connected_components(sp.coo_matrix((np.ones(same.sum()),(ea[same],eb[same])),(len(N),)*2),False)[1]; root={i:c2[Z[k]['node']] for i,k in enumerate(zones)}
@@ -100,20 +139,33 @@ for _ in range(6):
         if m.any():
             comp=dict(zip(c2[a_[m]],zi[b_[m]])); s=np.isin(c2,list(comp))&lost; zi[s]=[comp[c] for c in c2[s]]; lost=lost&~s; ch=True
     if not ch: break
-same=zi[ea]==zi[eb]; t('zone demand m3/h',{k:int(v) for k,v in zip(zones,np.bincount(zi,nd,len(zones)))},'경계 밸브',int((~same).sum()))
+same=zi[ea]==zi[eb]; t('zone demand/target m3/h',{k:(int(v),int(w)) for k,v,w in zip(zones,np.bincount(zi,nd,len(zones)),tt)},'경계 밸브',int((~same).sum()))
 # ---------- 실증 후보 생활권·소블록 (임의 경계) ----------
 TARGET=[('A','북구','본촌동'),('B','서구','금호동')]; closed=~same; blocks=[]; eblk=np.full(len(S),-1); areas=[]
 for lab,gu,dn in TARGET:
     ar=shapely.union_all([g for c,n,g in dong if n==dn and GU[c[:5]]==gu])
     if ar.is_empty: print('!! 동을 찾지 못함',gu,dn); continue
     areas.append({'id':lab,'gu':gu,'dong':dn,'ring':[np.round(shapely.get_coordinates(p.exterior),1).tolist() for p in shapely.get_parts(shapely.simplify(ar,5)) if p.area>1e4]})
-    mp=shapely.points((N[ea]+N[eb])/2); ins=shapely.contains(ar,mp)&same; zz=np.bincount(zi[ea[ins]],de[ins]).argmax(); ins&=zi[ea]==zz; Q=np.nonzero(ins)[0]
-    M=shapely.get_coordinates(mp); C=M[Q]; ww=de[Q]+1e-6; cen=[(C*ww[:,None]).sum(0)/ww.sum()]; cen=[C[np.argmin(((C-cen[0]-o)**2).sum(1))] for o in(np.array([0,330]),np.array([-330,-190]),np.array([330,-190]))]
-    sd=[int(ea[Q[np.argmin(((C-s)**2).sum(1))]]) for s in cen]; gs=sp.coo_matrix((np.r_[el[Q],el[Q]],(np.r_[ea[Q],eb[Q]],np.r_[eb[Q],ea[Q]])),(len(N),)*2).tocsr(); DD=np.stack([dijkstra(gs,indices=s) for s in sd]); own=DD.argmin(0); dm=DD.min(0)
-    for j in range(3):
-        e=Q[(own[ea[Q]]==j)&(own[eb[Q]]==j)&np.isfinite(dm[ea[Q]])]; e=e[np.argsort(np.maximum(dm[ea[e]],dm[eb[e]]))]; e=e[np.cumsum(el[e])<=7000]; g_=np.unique(np.r_[ea[e],eb[e]])
-        # 가지치기 없이 연결 성분만
-        c3=connected_components(sp.coo_matrix((np.ones(len(e)),(ea[e],eb[e])),(len(N),)*2),False)[1]; e=e[c3[ea[e]]==c3[sd[j]]]; eblk[e]=len(blocks); blocks.append({'id':f'{lab}{j+1}','area':lab,'gu':gu,'dong':dn,'zone':zones[zz],'e':e})
+    # 큰길(폭 25 m 이상)의 관은 간선으로 남기고, 큰길 사이 골목 관망을 소블록 후보로 삼는다
+    mp=shapely.points((N[ea]+N[eb])/2); ins=shapely.contains(ar,mp)
+    if el[ins].sum()<2e4: ins=shapely.contains(ar.buffer(400),mp)       # 동이 작으면 둘레 400 m까지 생활권으로 본다
+    free=ins&same&(sw<25); got=0; rej=set()
+    while got<3:
+        q_=np.nonzero(free)[0]; q_=q_[~np.isin(q_,list(rej))]
+        if not len(q_): break
+        c=connected_components(sp.coo_matrix((np.ones(len(q_)),(ea[q_],eb[q_])),(len(N),)*2),False)[1][ea[q_]]; sc=np.bincount(c,de[q_])*np.minimum(np.bincount(c,el[q_])/2500,1)**2; e=q_[c==sc.argmax()]
+        if el[e].sum()>7000:                                            # 크면 한쪽 끝에서부터 6 km만 떼어 낸다
+            C=(N[ea[e]]+N[eb[e]])/2; s0=int(ea[e[np.argmax(((C-C.mean(0))**2).sum(1))]]); gs=sp.coo_matrix((np.r_[el[e],el[e]],(np.r_[ea[e],eb[e]],np.r_[eb[e],ea[e]])),(len(N),)*2).tocsr(); dm=dijkstra(gs,indices=s0); r_=np.maximum(dm[ea[e]],dm[eb[e]]); e=e[np.argsort(r_)]; e=e[np.cumsum(el[e])<=6000]
+            c3=connected_components(sp.coo_matrix((np.ones(len(e)),(ea[e],eb[e])),(len(N),)*2),False)[1]; e=e[c3[ea[e]]==c3[s0]]
+        # 이미 정한 블록을 모두 닫아도 블록마다 간선에서 닿는 연결이 2곳 이상인지 본다
+        T_=[B['e'] for B in blocks]+[e]; nk=np.full(len(N),-1)
+        for i_,x_ in enumerate(T_): nk[np.r_[ea[x_],eb[x_]]]=i_
+        out=(~closed)&(nk[ea]<0)&(nk[eb]<0); g_=sp.coo_matrix((np.ones(out.sum()),(ea[out],eb[out])),(len(N),)*2); cc_=connected_components(g_,False)[1]; good=True; zz=int(zi[ea[e[0]]])
+        for i_,x_ in enumerate(T_):
+            m1=(~closed)&(nk[ea]==i_)&(nk[eb]<0);m2=(~closed)&(nk[eb]==i_)&(nk[ea]<0); on=np.unique(np.r_[eb[m1],ea[m2]]); zk=int(zi[ea[x_[0]]]); good&=(cc_[on]==cc_[Z[zones[zk]]['node']]).sum()>=2
+        if not good or el[e].sum()<900: rej|=set(e.tolist()); continue
+        eblk[e]=len(blocks); got+=1; blocks.append({'id':f'{lab}{got}','area':lab,'gu':gu,'dong':dn,'zone':zones[zz],'e':e})
+        nn=np.zeros(len(N),bool); nn[np.r_[ea[e],eb[e]]]=True; free&=~(nn[ea]|nn[eb])
 for bi,B in enumerate(blocks):
     e=B['e']; nn=np.zeros(len(N),bool); nn[ea[e]]=nn[eb[e]]=True; B['nn']=nn
 nblk=np.full(len(N),-1)
@@ -175,18 +227,28 @@ def sub(ei):
 for i,zk in enumerate(zones):
     ei=o[zi[ea[o]]==i]; u,a,bb=sub(ei)
     if not len(ei): continue
-    s=int(np.searchsorted(u,Z[zk]['node'])); d=ndm[u]/3600; hz=float(np.quantile(np.repeat(zN[u],1),.985)); tz=float(gr(*Z[zk]['xy'][:,None])[0]); hd=max(tz+4,hz+28)
+    s=int(np.searchsorted(u,Z[zk]['node'])); d=ndm[u]/3600; hz=float(np.average(zN[u],weights=ndm[u]+1e-9)); tz=float(gr(*Z[zk]['xy'][:,None])[0]); hd=max(tz+4,hz+35)
     for _ in range(5):        # 첨두시 손실이 큰 관을 한 치수 키운다
         H,q,_,_,_,_=gga(len(u),a,bb,el[ei],dn[ei],d*PK,np.array([s]),np.array([hd])); J=10.667*(np.abs(q)/120)**1.852/(dn[ei]/1000)**4.871
         up=J>.006
         if not up.any(): break
         dn[ei[up]]=DN[np.minimum(np.searchsorted(DN,dn[ei[up]])+1,len(DN)-1)]
-    pmin=(H-zN[u])[d>0]; hd+=max(0,18-float(np.quantile(pmin,.02))) ; q=None
+    q=None
     for h in range(24):
         H,q,_,mr,er,it=gga(len(u),a,bb,el[ei],dn[ei],d*PAT[h],np.array([s]),np.array([hd]),q); QH[h,ei]=q*3600; PH[h,u]=H-zN[u]; chk.append((mr*3600,er,it))
-    zinf[zk]={'head':round(hd,1),'ground':round(tz,1),'demand':round(float(ndm[u].sum())*24),'km':round(float(el[ei].sum()/1e3),1),'pmin':round(float(PH[:,u][:,d>0].min()),1),'pavg':round(float(PH[:,u].mean()),1)}
+    zinf[zk]={'head':round(hd,1),'ground':round(tz,1),'demand':round(float(ndm[u].sum())*24),'km':round(float(el[ei].sum()/1e3),1)}
     if hd>tz+6: zinf[zk]['boost']=True
-chk=np.array(chk); t('수리 검산: 질량오차 최대',chk[:,0].max(),'m3/h, 에너지오차 최대',chk[:,1].max(),'m, 반복',chk[:,2].max()); print(zinf)
+chk=np.array(chk); t('수리 검산: 질량오차 최대',chk[:,0].max(),'m3/h, 에너지오차 최대',chk[:,1].max(),'m, 반복',chk[:,2].max())
+# 높낮이가 큰 곳: 수압이 15 m보다 낮으면 가압, 65 m보다 높으면 감압한 구간으로 둔다(가상 가압장·감압밸브, 30 m 단위).
+# 구간 경계 관로에서 수두만 바꾸므로 유량 해는 그대로 성립한다. 소블록 안팎은 한 구간으로 묶는다
+lo_,hi_=PH.min(0),PH.max(0); act_=np.zeros(len(N),bool); act_[np.r_[ea[o],eb[o]]]=True; adj=np.where(lo_<15,np.ceil((15-lo_)/30)*30,np.where(hi_>65,-np.minimum(np.ceil((hi_-65)/30)*30,np.floor(np.maximum(lo_-15,0)/30)*30),0.)); adj[~act_]=0
+for B in blocks:
+    v=np.nonzero(B['nn']&act_)[0]; v=np.r_[v,ea[[B['in'],B['in2']]],eb[[B['in'],B['in2']]]]; l0,h0=lo_[v].min(),hi_[v].max(); adj[v]=np.ceil((15-l0)/30)*30 if l0<15 else -min(np.ceil(max(h0-65,0)/30),np.floor((l0-15)/30))*30
+PH+=adj.astype(np.float32); PH[:,~act_]=0; da=adj[eb[o]]-adj[ea[o]]; dev={'booster':int((adj[ea[o]]!=adj[eb[o]])[np.maximum(adj[ea[o]],adj[eb[o]])>0].sum()),'prv':int((adj[ea[o]]!=adj[eb[o]])[np.maximum(adj[ea[o]],adj[eb[o]])<=0].sum())}
+for i,zk in enumerate(zones):
+    u=np.nonzero((zi==i)&act_&(ndm>0))[0]
+    if zk in zinf and len(u): zinf[zk].update(pmin=round(float(PH[:,u].min()),1),pavg=round(float(PH[:,u].mean()),1),pmax=round(float(PH[:,u].max()),1))
+u_all=np.nonzero(act_&(ndm>0))[0]; u=u_all; t('수압 m 분위(1,10,50,90,99%)',np.quantile(PH[:,u],[.01,.1,.5,.9,.99]).round(1).tolist(),'구간 경계 관',dev); print(zinf)
 # ---------- 소블록 시나리오 ----------
 SC=[];BL=[]
 for bi,B in enumerate(blocks):
@@ -227,5 +289,5 @@ plants=[{**{k:v for k,v in p.items() if k!='px'},'p':np.round(px2xy(p['px'])[0],
 tanks=[{'name':k['name'],'vol':k['vol'],'zone':k['zone'],'plant':k['plant'],'ambiguous':bool(k.get('ambiguous')),'p':np.round(x,1).tolist(),'at':' '.join(where(x)),**zinf.get(k['zone'],{})} for k,x in zip(TK,TX)]
 for x in plants+tanks: x['z']=round(float(gr(np.array([x['p'][0]]),np.array([x['p'][1]]))[0]),1)
 json.dump({'n':len(kp),'nc':int(nc.sum()),'names':nm,'zones':zones,'zinf':zinf,'pattern':PAT.round(3).tolist(),'blocks':BL,'areas':areas,'mains':mains,'plants':plants,'tanks':tanks,'official':OFF['stats'],'official_source':OFF['source'],'georef':fit,
- 'stats':{'km':round(float(el[kp].sum()/1e3),1),'closed':int(closed[kp].sum()),'mass_err_m3h':float(chk[:,0].max()),'energy_err_m':float(chk[:,1].max()),'demand_day':round(float(ndm.sum()*24)),'isolated_km':round(float(lostkm),1),'p_low_nodes':round(float((PH[:,(ndm>0)&~iso].min(0)<10).mean()),4)}},open(os.path.join(CACHE,'network.json'),'w',encoding='utf-8'),ensure_ascii=False)
+ 'stats':{'km':round(float(el[kp].sum()/1e3),1),'closed':int(closed[kp].sum()),'mass_err_m3h':float(chk[:,0].max()),'energy_err_m':float(chk[:,1].max()),'demand_day':round(float(ndm.sum()*24)),'isolated_km':round(float(lostkm),1),'devices':dev,'p_q':np.quantile(PH[:,u_all],[.01,.5,.99]).round(1).tolist(),'p_low_nodes':round(float((PH[:,(ndm>0)&~iso].min(0)<10).mean()),4)}},open(os.path.join(CACHE,'network.json'),'w',encoding='utf-8'),ensure_ascii=False)
 t('network gz',sz,'pipes',len(kp),'km',round(el[kp].sum()/1e3),'dn',dict(zip(*[v.tolist() for v in np.unique(dn[kp],return_counts=True)])))

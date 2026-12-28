@@ -15,16 +15,17 @@ print('면적 km2',{k:round(v.area/1e6,2) for k,v in gu.items()},round(city.area
 x0,y0=np.floor((b[:2]-800)/CELL)*CELL; x1,y1=np.ceil((b[2:]+800)/CELL)*CELL
 w=int((x1-x0)/CELL)+1;h=int((y1-y0)/CELL)+1
 pts=[];zs=[]; src=''
-for p in layers(find('*등고선*.zip','*F0010000*.zip','*F0010000*.shp','*등고선*.shp')):
+for p in layers(find('*등고선*.zip','*ctrln*.shp','*F0010000*.zip','*F0010000*.shp','*등고선*.shp')):
     info=pyogrio.read_info(p)
-    cand=[c for c in info['fields'] if c.upper() in('CONT','등고수치','HEIGHT','ELEV','CTRLN_VLUE','등고선수치','CONT_VAL') or '고수치' in c]
+    cand=[c for c in info['fields'] if c.upper() in('CTRLN_HG','CONT','등고수치','HEIGHT','ELEV','CTRLN_VLUE','등고선수치','CONT_VAL') or '고수치' in c]
     print(p,info['fields'],info['features'],'->',cand)
     if not cand: raise SystemExit('등고선 높이 필드를 확인해야 함: '+str(info['fields']))
     g,f=read(p,columns=cand[:1],bbox=(x0-600,y0-600,x1+600,y1+600)); z=np.asarray(f[cand[0]],float)
     ok=~shapely.is_missing(g)&np.isfinite(z); g=g[ok];z=z[ok]; g=shapely.segmentize(g,30)
+    if not len(g): continue
     c,i=shapely.get_coordinates(g,return_index=True); pts.append(c);zs.append(z[i]); t('contours',len(g),'pts',len(c),'z',z.min(),z.max())
 pts=np.vstack(pts);zs=np.concatenate(zs)
-q=np.floor(pts/12).astype(np.int64); _,u=np.unique(q[:,0]*10**7+q[:,1],return_index=True); pts=pts[u];zs=zs[u]
+q=np.floor(pts/18).astype(np.int64); _,u=np.unique(q[:,0]*10**7+q[:,1],return_index=True); pts=pts[u];zs=zs[u]
 m=(pts[:,0]>x0-600)&(pts[:,0]<x1+600)&(pts[:,1]>y0-600)&(pts[:,1]<y1+600); pts=pts[m];zs=zs[m]; t('thinned',len(pts))
 from scipy.spatial import cKDTree
 f=LinearNDInterpolator(pts,zs); t('delaunay')

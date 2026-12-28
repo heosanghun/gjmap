@@ -39,8 +39,11 @@ def read(path,columns=None,bbox=None,where=None,enc=None):
         if tr is not None: b=tr.transform_bounds(*b,direction='INVERSE')
         bbox=b
     if columns is not None: columns=[c for c in columns if c in set(info['fields'])]
-    enc=enc or ('CP949' if not str(info.get('encoding') or '').upper().startswith('UTF') else None)
-    meta,_,geom,fld=raw.read(path,columns=columns,bbox=bbox,where=where,encoding=enc,force_2d=True)
+    # 국토부 자료는 cpg 표기와 달리 실제로는 CP949인 경우가 많다
+    for e in ([enc] if enc else ['CP949','UTF-8']):
+        try: meta,_,geom,fld=raw.read(path,columns=columns,bbox=bbox,where=where,encoding=e,force_2d=True); break
+        except UnicodeDecodeError as err: last=err
+    else: raise last
     g=shapely.from_wkb(geom)
     def f(c):
         x,y=(c[:,0],c[:,1]) if tr is None else tr.transform(c[:,0],c[:,1])
@@ -53,7 +56,7 @@ def save_gz(name,data):
     with open(p,'wb') as f: f.write(gzip.compress(data,6,mtime=0))
     return os.path.getsize(p)
 def save_json(name,o,gz=False):
-    s=json.dumps(o,ensure_ascii=False,separators=(',',':')).encode()
+    s=json.dumps(o,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()
     if gz: return save_gz(name,s)
     os.makedirs(OUT,exist_ok=True); open(os.path.join(OUT,name),'wb').write(s)
 class T:

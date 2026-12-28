@@ -2,7 +2,7 @@
 
 국토부 지도 자료로 만든 광주 3D 지형·도로·건물 위에 상수도관과 물흐름을 보여 주는 웹뷰.
 
-> **현재 상태 (2026-12-28):** 저장소에 든 `web/public/data`는 시험용 가짜 도시입니다. 실제 광주 자료가 아닙니다. 브이월드 자료를 받으면 바꿉니다.
+> **현재 상태 (2026-12-28):** `web/public/data`는 국토부 자료로 만든 실제 광주의 지형, 건물, 도로, 하천입니다. 배수관, 유량, 수압, 소블록 경계는 가상 모의이며 실제 관망도가 아닙니다.
 
 ## 바로 보기
 `cd web && npm install && npx vite build && npx vite preview` 후 http://localhost:5188
@@ -24,3 +24,15 @@ https://gjmap.pages.dev 는 저장소 최상위 폴더를 그대로 내보낸다
 4. `cd web && npm install && npx vite build && npx vite preview` 후 http://localhost:5188
 
 시험용 가짜 자료: `python pipeline/fixture.py data/fixture` 후 `GW_FIXTURE=1 GW_RAW=... GW_CACHE=... bash run_pipeline.sh`. 화면에 시험용이라고 표시된다.
+
+## 자료 출처와 이용 조건
+모두 브이월드(https://www.vworld.kr)에서 2026-12-28에 받아 가공했다. 이용 조건은 브이월드 표기를 따른다.
+
+| 자료 | 제공 | 이용 조건 |
+|---|---|---|
+| GIS건물통합정보 | 국토교통부 | CC BY |
+| 국가기본도 등고선 | 국토지리정보원 | CC BY |
+| 연속수치지형도 실폭하천 | 국토지리정보원 | CC BY |
+| (도로명주소)도로구간 | 행정안전부 | CC BY-NC-ND |
+| 행정구역 읍면동(법정동) | 국토교통부 | CC BY-NC-ND |
+| (도로명주소)실폭도로 | 행정안전부 | 표기 없음 |
