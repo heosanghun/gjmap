@@ -7,6 +7,9 @@
 ## 바로 보기
 `cd web && npm install && npx vite build && npx vite preview` 후 http://localhost:5188
 
+## 음성 조작
+아래쪽 마이크 단추나 키보드 M을 누르고 말한다. 화면 이동과 모든 메뉴를 말로 바꿀 수 있고, "도움말"이라고 하면 명령 목록이 나온다. 크롬과 엣지의 음성 인식(Web Speech API)을 쓰며, 소리는 브라우저 회사의 서버에서 글자로 바뀐다. 명령 해석은 `web/src/voice.js`의 `parse()`에 있다.
+
 ## 배포
 https://gjmap.pages.dev 는 저장소 최상위 폴더를 그대로 내보낸다. 화면 코드를 고친 뒤에는 `cd web && npm run pages`로 최상위 `index.html`과 `assets/`를 다시 만들고 푸시한다. 자료는 `web/public/data`를 읽는다.
 
