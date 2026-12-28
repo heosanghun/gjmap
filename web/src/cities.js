@@ -1,8 +1,8 @@
 // 도시별 화면 설정. 자료는 도시마다 따로 둔다
 export const CITIES={
- gwangju:{name:'광주',dir:'data/',home:[-500,600,15500],tag:'실증 후보',peak:{re:/무등산/,name:'무등산',at:[14375,-3975,6500,1.05,.9]},
+ gwangju:{name:'광주',say:'"광주시청으로 이동", "전남대 보여줘", "치평동 1200번지로 가줘", "쌍촌동 보여줘", "다음"',dir:'data/',home:[-500,600,15500],tag:'실증 후보',peak:{re:/무등산/,name:'무등산',at:[14375,-3975,6500,1.05,.9]},
   zones:{bongsan:'봉산',sochon:'소촌',songjeong:'송정',songha:'송하',pungam:'풍암',deoknam:'덕남',jinwol:'진월',bongseon:'봉선',wolsan:'월산',jiwon:'지원',wolnam:'월남',sansu:'산수',gakhwa:'각화',ilgok:'일곡',bonchon:'본촌',dongun:'동운'}},
- daejeon:{name:'대전',dir:'data-daejeon/',home:null,tag:'예시',peak:{re:/식장산/,name:'식장산',at:[8700,-5575,6500,1.05,.9]},zones:{}}}
+ daejeon:{name:'대전',say:'"대전시청으로 이동", "충남대 보여줘", "둔산동 1420번지로 가줘", "부사동 보여줘", "다음"',dir:'data-daejeon/',home:null,tag:'예시',peak:{re:/식장산/,name:'식장산',at:[8700,-5575,6500,1.05,.9]},zones:{}}}
 const q=new URLSearchParams(location.search).get('city')
 export const CITY=CITIES[q]?q:'gwangju',C=CITIES[CITY]
 // 첫 화면 위치: 정해 두지 않은 도시는 시 경계 전체가 들어오게 잡는다
