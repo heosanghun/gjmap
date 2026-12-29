@@ -31,4 +31,6 @@ export function pipes(E,mains){const nE=E.n+mains.length,seg=[];const T=tube();l
  const val=(i,h)=>{const o=i*4,m=PU.uMix.value;return{q:fq[o]*(1-m)+fq[o+1]*m,p:fq[o+2]*(1-m)+fq[o+3]*m}}
  // 화면에서 가까운 관 찾기
  const pick=(cam,mx,my,w,h,tx,tz,R)=>{const v=new THREE.Vector3(),u=new THREE.Vector3();let bd=9,be=-1;for(let i=0;i<k;i++){if(Math.abs(A[i*3]-tx)>R||Math.abs(A[i*3+2]-tz)>R)continue;v.set(A[i*3],A[i*3+1],A[i*3+2]).project(cam);u.set(B[i*3],B[i*3+1],B[i*3+2]).project(cam);if(v.z>1||u.z>1)continue;const ax=(v.x+1)*w/2,ay=(1-v.y)*h/2,bx=(u.x+1)*w/2,by=(1-u.y)*h/2,l=(bx-ax)**2+(by-ay)**2,t=l?Math.min(1,Math.max(0,((mx-ax)*(bx-ax)+(my-ay)*(by-ay))/l)):0,d=Math.hypot(ax+t*(bx-ax)-mx,ay+t*(by-ay)-my);if(d<bd){bd=d;be=I[i]}}return be}
- return{dist,trans,hour,val,pick,ov,segs:k}}
+ // 관 하나의 하루치 값. val은 지금 시각 앞뒤 두 값만 안다
+ const day=i=>{const q=[],p=[];for(let h=0;h<24;h++){let x=dq(E.q[h*E.n+i]);for(const {s} of ov.values()){const j=s.e.indexOf(i);if(j>=0)x=dq(s.q[h][j])}q.push(Math.abs(x));p.push(E.p[h*E.n+i]/2)}return{q,p}}
+ return{dist,trans,hour,val,day,pick,ov,segs:k}}
