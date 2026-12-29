@@ -3,10 +3,10 @@ from common import *
 from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import gaussian_filter
 t=T(); os.makedirs(CACHE,exist_ok=True)
-G=[];C=[];N=[]
+G=[];C=[];N=[];LAND=None
 for p in layers(find('*ADM_SECT_UMD*.zip','*ADM_SECT_UMD*.shp'))[:1]:
     g,f=read(p); code=np.array([str(c) for c in f['EMD_CD']]); keep=np.isin([c[:5] for c in code],GU5)
-    print(p,'fields',list(f)); G=shapely.make_valid(g[keep]);C=code[keep];N=np.array(f['EMD_NM'],dtype=object)[keep]
+    print(p,'fields',list(f)); LAND=shapely.make_valid(g); G=shapely.make_valid(g[keep]);C=code[keep];N=np.array(f['EMD_NM'],dtype=object)[keep]
 assert len(G),'읍면동 경계를 찾지 못함'
 gu={}
 C_=[gu_of(c) for c in C]
@@ -14,6 +14,9 @@ for k in dict.fromkeys(C_): gu[k]=shapely.union_all(G[[c==k for c in C_]])
 city=shapely.union_all(list(gu.values())); b=np.array(shapely.bounds(city))
 print('면적 km2',{k:round(v.area/1e6,2) for k,v in gu.items()},round(city.area/1e6,2))
 x0,y0=np.floor((b[:2]-800)/CELL)*CELL; x1,y1=np.ceil((b[2:]+800)/CELL)*CELL
+SEA=None
+if CT.get('sea'):      # 바다: cities.json에 대강 그린 둘레(경위도)에서 행정구역(섬 포함)을 뺀 곳. 해수면 높이로 평평하게 둔다
+    SEA=shapely.polygons([ll2xy(*np.array(r_).T) for r_ in CT['sea']]); SEA=shapely.difference(shapely.intersection(shapely.union_all(SEA),shapely.box(x0-600,y0-600,x1+600,y1+600)),shapely.union_all(LAND).buffer(1)); SEA=shapely.simplify(SEA,2); print('바다 km2',round(SEA.area/1e6,1))
 w=int((x1-x0)/CELL)+1;h=int((y1-y0)/CELL)+1
 pts=[];zs=[]; src=''
 for p in layers(find('*등고선*.zip','*ctrln*.shp','*F0010000*.zip','*F0010000*.shp','*등고선*.shp')):
@@ -40,6 +43,7 @@ if bad.mean()>.05:
     for s_ in(4,12,36,110):
         w_=gaussian_filter(k_,s_); F+=gaussian_filter(a_,s_)/np.maximum(w_,1e-9)*w_*(1-W); W+=w_*(1-W)
     Z=np.where(out,F/np.maximum(W,1e-9),Z)
+if SEA is not None: shapely.prepare(SEA); Z[shapely.contains_xy(SEA,X,Y)]=0.
 Z=gaussian_filter(Z,0.8).astype(np.float32); t('grid',Z.shape,Z.min(),Z.max(),'filled',int(bad.sum()))
 np.savez(os.path.join(CACHE,'terrain.npz'),z=Z,o=np.array([x0,y0]))
 ins=shapely.contains_xy(city.buffer(0),X,Y)
@@ -48,4 +52,4 @@ def rings(g,s=8):
     g=shapely.simplify(g,s); return [np.round(shapely.get_coordinates(p.exterior),1).tolist() for p in shapely.get_parts(g) if p.area>2e4]
 json.dump({'w':w,'h':h,'x0':x0,'y0':y0,'cell':CELL,'zmin':float(Z.min()),'zmax':float(Z[ins].max()),'contour_pts':int(len(pts)),
   'area_km2':round(city.area/1e6,2),'outside_estimated':bool(bad.mean()>.05),'gu':{k:rings(v) for k,v in gu.items()}},open(os.path.join(CACHE,'base.json'),'w',encoding='utf-8'),ensure_ascii=False)
-import pickle; pickle.dump({'gu':gu,'city':city,'dong':list(zip(C,N,G))},open(os.path.join(CACHE,'admin.pkl'),'wb')); t('done')
+import pickle; pickle.dump({'gu':gu,'city':city,'sea':SEA,'dong':list(zip(C,N,G))},open(os.path.join(CACHE,'admin.pkl'),'wb')); t('done')
