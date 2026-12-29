@@ -129,7 +129,7 @@ vol=np.array([Z[k]['vol'] or 1 for k in zones],float)**.85; tt=np.zeros(len(zone
 for v in range(len(PID)):
     m=pl==v
     if not MAP:
-        s_=sum(OFF['stats']['gu_pop'][g_]/len(x_) for g_,x_ in SV.items() if PID[v] in x_); tt[m]=vol[m]/vol[m].sum()*s_; continue
+        s_=sum(OFF['stats']['gu_pop'].get(g_,1)/len(x_) for g_,x_ in SV.items() if PID[v] in x_); tt[m]=vol[m]/vol[m].sum()*s_; continue
     share=nd[(rn==v)].sum()+nd[(rn<0)|(rn>1)].sum()/2; tt[m]=vol[m]/vol[m].sum()*share
 OWN=None
 if any(k.get('own') for k in TK):

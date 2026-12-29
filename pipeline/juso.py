@@ -17,7 +17,7 @@ def fill(g,F,t):
     ps=layers(find('TL_SPBD_BULD*.shp','*도로명주소*건물_*.zip')); none=np.zeros(len(g),bool)
     if not ps: return g,F,none,{}
     A,f=read(ps[0]); A=shapely.make_valid(A); fl=np.nan_to_num(np.array(f['GRO_FLO_CO'],float)); S=lambda v:'' if v is None or str(v)=='nan' else str(v)
-    ok=(fl>0)&np.isin([S(v) for v in f['SIG_CD']],GU5)&(shapely.area(A)>12); A=A[ok]; f={k:np.asarray(v)[ok] for k,v in f.items()}; fl=fl[ok]; aA=shapely.area(A)
+    ok=np.isin([S(v) for v in f['SIG_CD']],GU5)&(shapely.area(A)>12); A=A[ok]; f={k:np.asarray(v)[ok] for k,v in f.items()}; fl=fl[ok]; aA=shapely.area(A); nf=~(fl>0); fl[nf]=1.      # 층수가 비어 있는 건물도 있는 건물이다. 빼면 그 자리의 옛 건물을 헐린 것으로 잘못 본다
     B=shapely.make_valid(g); aB=shapely.area(B); i,j=shapely.STRtree(B).query(A,predicate='intersects'); a=shapely.area(shapely.intersection(A[i],B[j]))
     cov=np.bincount(i,a,len(A))/aA; covB=np.minimum(np.bincount(j,a,len(B))/np.maximum(aB,.1),1)
     dong={c:n for c,n,_ in pickle.load(open(os.path.join(CACHE,'admin.pkl'),'rb'))['dong']}
@@ -51,7 +51,7 @@ def fill(g,F,t):
         w=n[(k==ad[x]+ji[x])&(fl[n]<=55)]; v=float(np.median(fl[w])) if len(w) else 1.0; print('층수 고침',ad[x],ji[x],fl[x],'->',v); fl[x]=v
     # 아파트 동인데 1~2층으로 적힌 것: 같은 단지 다른 동의 중앙값, 분양 때 발표된 최고 층수, 둘 다 없으면 큰 단지는 시기별 기본값, 작은 단지는 5층(아파트의 법정 최소)
     apt=np.array([S(v)[:5]=='02001' for v in f['BDTYP_CD']]); cn=np.array([S(p) or S(b) for p,b in zip(f['POS_BUL_NM'],f['BULD_NM'])],object); num_=np.array([bool(re.search(r'\d{3,4}동?$',S(v).strip())) for v in f['BULD_NM_DC']])
-    ck=np.array([S(a)+S(b)+'|'+S(c) for a,b,c in zip(f['SIG_CD'],f['EMD_CD'],cn)],object); low=apt&num_&(fl<=2)&(aA>200); est=np.zeros(len(A),bool); how=collections.Counter()
+    ck=np.array([S(a)+S(b)+'|'+S(c) for a,b,c in zip(f['SIG_CD'],f['EMD_CD'],cn)],object); low=apt&num_&(fl<=2)&(aA>200); est=nf.copy(); how=collections.Counter()
     for c in set(ck[low]):
         w=np.nonzero(ck==c)[0]; x=w[low[w]]; hi=fl[w][apt[w]&(fl[w]>4)&(fl[w]<=55)]; m=next((v for q,v in TOP.items() if q in c.split('|')[1]),0)
         v,h=(m,'발표 최고 층수') if m else (float(np.median(hi)),'같은 단지') if len(hi) else ((25. if yr[x].mean()>.5 else 15.),'기본값') if len(x)>=4 else (5.,'최소 5층')

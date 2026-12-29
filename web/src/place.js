@@ -5,7 +5,7 @@ const DG={영:0,공:0,일:1,이:2,삼:3,사:4,오:5,육:6,륙:6,칠:7,팔:8,구:
 export const sino=s=>/[십백천]/.test(s)?[...s].reduce((r,c)=>c in UN?[r[0]+(r[1]||1)*UN[c],0]:[r[0],DG[c]],[0,0]).reduce((a,b)=>a+b):+[...s].map(c=>DG[c]).join('')
 const SN='[영공일이삼사오육륙칠팔구십백천]+',num=s=>s.replace(new RegExp(SN,'g'),x=>sino(x))
 // 이름 고르기: 띄어쓰기, 기호, 긴 표현을 한 가지로 맞춘다
-export const canon=s=>s.toLowerCase().replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|재단법인|사단법인/g,'').replace(/[^0-9a-z가-힣]/g,'').replace(/[a-z]/g,c=>LET[c]).replace(/씨/g,'시').replace(/광역시|특별자치시/g,'시').replace(/청사$/,'청').replace(/여자고등학교/g,'여고').replace(/여자중학교/g,'여중').replace(/초등학교/g,'초').replace(/고등학교/g,'고').replace(/중학교/g,'중').replace(/대학교/g,'대').replace(/제(?=\d+(동|단지|차|호))/g,'')
+export const canon=s=>s.toLowerCase().replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|재단법인|사단법인/g,'').replace(/[^0-9a-z가-힣]/g,'').replace(/[a-z]/g,c=>LET[c]).replace(/씨/g,'시').replace(/광역시|특별자치시|특별시/g,'시').replace(/청사$/,'청').replace(/여자고등학교/g,'여고').replace(/여자중학교/g,'여중').replace(/초등학교/g,'초').replace(/고등학교/g,'고').replace(/중학교/g,'중').replace(/대학교/g,'대').replace(/제(?=\d+(동|단지|차|호))/g,'')
 const AL=[['카이스트','한국과학기술원'],['지스트','광주과학기술원'],['엘에이치','한국토지주택공사'],['코레일','한국철도공사'],['정부청사','정부대전청사'],['정부종합청사','정부대전청사'],['정부청사','정부세종청사'],['정부종합청사','정부세종청사']].map(p=>p.map(canon))
 const jamo=s=>[...s].flatMap(c=>{const k=c.charCodeAt(0)-0xAC00;return k<0||k>11171?[c]:[k/588|0,100+(k%588/28|0),...(k%28?[200+k%28]:[])]})
 const lev=(a,b,mx)=>{if(Math.abs(a.length-b.length)>mx)return 99;let p=b.map((_,i)=>i+1);p.unshift(0);for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(c[j]<lo)lo=c[j]}if(lo>mx)return 99;p=c}return p[b.length]}
@@ -15,7 +15,7 @@ export function places(groups,city){
   if(a[0]){const c=canon(a[0]),b=canon(a[1]),q=c+(b&&!c.endsWith(b)?b:'');e.c=c;let l=nm.get(c);if(!l)nm.set(c,l={c,s:c.replace(cut,''),e:[],full:new Map()});l.e.push(e);if(q!==c||b)l.full.set(q,(l.full.get(q)||[]).concat(e))}})}
  const dn=[...DO.keys()].filter(d=>d.length>1).sort((a,b)=>b.length-a.length),names=[...nm.values()],big=(p,q)=>q.a[5]-p.a[5]||q.a[8]-p.a[8]
  // 앞에 붙은 시, 구(읍면), 동(리)을 떼어 낸다
- const head=q=>{let t=q.replace(/\s+/g,'').replace(new RegExp(`(로)(${SN})가`),(m,a,b)=>a+sino(b)+'가'),gu='',m;if(!dn.some(d=>t.startsWith(d)))t=t.replace(new RegExp(`^${city}(특별자치시|광역시|시)?(?=.*[동가로리])`),'')
+ const head=q=>{let t=q.replace(/\s+/g,'').replace(new RegExp(`(로)(${SN})가`),(m,a,b)=>a+sino(b)+'가'),gu='',m;if(!dn.some(d=>t.startsWith(d)))t=t.replace(new RegExp(`^${city}(특별자치시|특별시|광역시|시)?(?=.*[동가로리])`),'')
   if(m=t.match(/^([가-힣]{1,2}구|[가-힣]{2,3}[읍면])(?=.)/)){if(E.some(e=>e.gu===m[1])){gu=m[1];t=t.slice(m[0].length)}}
   let d=dn.find(d=>t.startsWith(d)),rest=d?t.slice(d.length):'';if(!d&&(m=t.match(/^([가-힣]+?)제?(\d|[일이삼사오육칠팔구])동/))&&DO.has(m[1]+'동')){d=m[1]+'동';rest=t.slice(m[0].length)}
   return d?{gu,d,rest,e:DO.get(d).filter(e=>!gu||e.gu===gu)}:null}

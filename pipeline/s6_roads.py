@@ -18,7 +18,7 @@ for p in layers(find('*실폭도로*.zip','TL_SPRD_RW*.shp')):
 P=np.concatenate(P); tr=shapely.STRtree(P); t('도로 면',len(P))
 def measure(X,D,R=45.):
     """중심선의 점마다 직각 방향으로 도로 면이 이어지는 거리(왼쪽, 오른쪽)를 잰다"""
-    nr=np.column_stack([D[:,1],-D[:,0]]); ln=shapely.linestrings(np.stack([X-nr*R,X+nr*R],1)); i,j=tr.query(ln,predicate='intersects'); s=shapely.intersection(ln[i],P[j]); s,o=shapely.get_parts(s,return_index=True); m=shapely.get_type_id(s)==1; s=s[m]; i=i[o[m]]
+    nr=np.column_stack([D[:,1],-D[:,0]]); ln=shapely.linestrings(np.stack([X-nr*R,X+nr*R],1)); i,j=tr.query(ln,predicate='intersects'); s=shapely.intersection(ln[i],P[j]); s,o=shapely.get_parts(s,return_index=True); m=(shapely.get_type_id(s)==1)&~shapely.is_empty(s); s=s[m]; i=i[o[m]]
     c0=shapely.get_coordinates(shapely.get_point(s,0));c1=shapely.get_coordinates(shapely.get_point(s,-1)); u0=((c0-X[i])*nr[i]).sum(1);u1=((c1-X[i])*nr[i]).sum(1); lo,hi=np.minimum(u0,u1),np.maximum(u0,u1); o=np.lexsort((lo,i)); lf=np.full(len(X),np.nan);rt=lf.copy()
     cur=-1;a0=a1=0.
     def done():

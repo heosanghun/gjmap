@@ -17,22 +17,23 @@ export function parse(raw,ctx){
  // 장소
  const go=has(/이동|가자|가줘|가봐|가보|로가|데려|보여|비춰|날아|선택|열어/);let place=false
  const at=ctx.areas.findIndex(a=>t.includes(a.gu)),area=at<0?null:ctx.areas[at].id,dong=ctx.areas.findIndex(a=>t.includes(a.dong.replace(/[동읍면]$/,'')))
- for(const c of ctx.others)if(t.includes(c.name)&&go){o.push({k:'city',id:c.id});return o}
+ const tn=t.replace(ctx.gu,'') // 해운대구의 '대구'처럼 구 이름에 든 도시 이름은 뺀다
+ for(const c of ctx.others)if(tn.includes(c.name)&&go){o.push({k:'city',id:c.id});return o}
  m=t.match(/(에이|a|비|b|삐|v)(?:소?블[록럭])?-?(1|2|3|일|이|삼|원|투|쓰리|둘|셋|하나)(?!\d|0|시|분|퍼)/);let blk=-1
  if(m&&!(/^(비|삐)$/.test(m[1])&&/^(일|이)$/.test(m[2])&&!has(/블[록럭]|누수|반전|정상|이동|보여|가/)))blk=ctx.blocks.indexOf((/에이|a/.test(m[1])?'A':'B')+D123[m[2]])
  if(blk<0&&(m=t.match(/(?:([1-6])번?째?|(첫|두|세|네|다섯|여섯)번째?)소?블[록럭]|소?블[록럭]([1-6])번?/))){let n=+(m[1]||m[3]||0)||{첫:1,두:2,세:3,네:4,다섯:5,여섯:6}[m[2]];blk=area?ctx.blocks.indexOf(area+n):n-1}
  if(blk>=0&&blk<ctx.blocks.length){o.push({k:'block',i:blk});place=true}
  if(!place)for(const [i,x] of ctx.tanks.entries())if(tankIs(t,x)){o.push({k:'tank',i});place=true;break}
- if(!place)for(const [i,x] of ctx.plants.entries())if(t.includes(x)||t.includes(x.replace('정수장','')+'정수')){o.push({k:'plant',i});place=true;break}
+ if(!place)for(const [i,x] of ctx.plants.entries())if(t.includes(x)||t.includes(x.replace(/(아리수)?정수(장|센터)$/,'')+'정수')||t.includes(x.replace(/정수(장|센터)$/,'')+'정수')){o.push({k:'plant',i});place=true;break}
  if(!place)for(const [i,x] of (ctx.boosters||[]).entries())if(t.includes(x.replace(/\s/g,''))){o.push({k:'boost',i});place=true;break}
  if(!place&&has(/교차로|사거리|네거리|거리(보기|모습|풍경)|신호등(보러|으로|쪽)/)&&(go||has(/보기|모습|풍경/))){o.push({k:'cross'});place=true}
  if(!place&&ctx.peak?.re.test(t)){o.push({k:'mt'});place=true}
- if(!place&&(has(/전체|전부다|처음(으로|화면)|초기화면|도시전체/)||new RegExp(ctx.city+'(광역시|특별자치시|시)?(으로|로|를|을)?(보여|이동|가)').test(t))&&!TOG.some(x=>has(x[1]))){o.push({k:'all'});place=true}
+ if(!place&&(has(/전체|전부다|처음(으로|화면)|초기화면|도시전체/)||new RegExp(ctx.city+'(광역시|특별자치시|특별시|시)?(으로|로|를|을)?(보여|이동|가)').test(t))&&!TOG.some(x=>has(x[1]))){o.push({k:'all'});place=true}
  // 누수, 유향 반전, 정상
  const sc=has(/누수|물새|새는/)&&!has(/누수(를)?(꺼|끄|멈|중지|해제)/)?'leak':has(/유향|반전|역류|거꾸로흐/)?'rev':has(/정상(상태|으로|보기|운영|$|보여|재생)|누수(를)?(꺼|끄|멈|중지|해제)/)&&!has(/산정상/)?'base':null
  if(sc){if(!place&&area){o.push({k:'block',i:ctx.blocks.indexOf(area+'1')});place=true}o.push({k:'scen',s:sc})}
  if(!place&&(has(/생활권/)&&(at>=0||dong>=0)||dong>=0&&go)){o.push({k:'area',i:at>=0?at:dong});place=true}
- if(!place&&(m=t.match(ctx.gu))&&t.replace(ctx.gu,'').replace(new RegExp('^'+ctx.city+'(특별자치시|광역시|시)?'),'').replace(/로|으로|를|을|좀|이동|가자|가줘|가|보여|줘|해|주세요|봐|비춰/g,'').length<2){o.push({k:'gu',g:m[0]});place=true}
+ if(!place&&(m=t.match(ctx.gu))&&t.replace(ctx.gu,'').replace(new RegExp('^'+ctx.city+'(특별자치시|특별시|광역시|시)?'),'').replace(/로|으로|를|을|좀|이동|가자|가줘|가|보여|줘|해|주세요|봐|비춰/g,'').length<2){o.push({k:'gu',g:m[0]});place=true}
  // 시각
  let tm=false
  if(m=t.match(new RegExp(`(${NS})시간(뒤|후|앞|이후|전|이전)`))){o.push({k:'dt',v:num(m[1])*(/전/.test(m[2])?-1:1)});tm=true}
@@ -82,8 +83,8 @@ export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$
  // 말 하나를 명령으로: 장소가 뚜렷하면 장소가 먼저, 아니면 메뉴 명령
  const PL=/^(block|tank|plant|boost|area|all|gu|cross|mt|city|scen)$/,decide=async raw=>{const t=raw.replace(/[\s.,!?]/g,'');if(/^(그?다음|다른)(곳|데|거|건물|장소)?(을|를|으로|로)?(보여줘|보여주세요|이동|이동해줘|가줘|가자)?$/.test(t))return{cs:[{k:'next'}],s:9}
   const p=parse(raw,ctx),cmd=p.filter(c=>c.k!=='find'),g=target(raw);if(cmd.some(c=>/^(mic|help|menu|clean)$/.test(c.k)))return{cs:p,s:9}
-  const ci=cmd.find(c=>c.k==='city');if(ci&&new RegExp('^'+CITIES[ci.id].name+'(특별자치시|광역시|시)?(화면|지도|전체|도시)?$').test(g.q[0].replace(/\s+/g,'')))return{cs:[ci],s:9}
-  const q0=g.q[0].replace(/\s+/g,''),whole=!q0.replace(ctx.gu,'').replace(new RegExp('^'+C.name+'(특별자치시|광역시|시)?'),''),left=whole?'':q0.replace(WORDS,'').replace(ctx.gu,'').replace(C.name,'').replace(/시$/,'');if(cmd.length&&(!g.verb&&!/[동가리]\s*(산\s*)?[\d일이삼사오육칠팔구십백천]/.test(raw)||!left||cmd.some(c=>PL.test(c.k))&&(/배수지|정수장|가압장|블[록럭]|생활권|누수|반전|교차로|사거리/.test(q0)||N.areas.some(a=>a.dong===q0))))return{cs:p,s:9}
+  const ci=cmd.find(c=>c.k==='city');if(ci&&new RegExp('^'+CITIES[ci.id].name+'(특별자치시|특별시|광역시|시)?(화면|지도|전체|도시)?$').test(g.q[0].replace(/\s+/g,'')))return{cs:[ci],s:9}
+  const q0=g.q[0].replace(/\s+/g,''),whole=!q0.replace(ctx.gu,'').replace(new RegExp('^'+C.name+'(특별자치시|특별시|광역시|시)?'),''),left=whole?'':q0.replace(WORDS,'').replace(ctx.gu,'').replace(C.name,'').replace(/시$/,'');if(cmd.length&&(!g.verb&&!/[동가리]\s*(산\s*)?[\d일이삼사오육칠팔구십백천]/.test(raw)||!left||cmd.some(c=>PL.test(c.k))&&(/배수지|정수장|가압장|블[록럭]|생활권|누수|반전|교차로|사거리/.test(q0)||N.areas.some(a=>a.dong===q0))))return{cs:p,s:9}
   if(q0.length<2)return{cs:cmd,s:cmd.length?9:0}
   let r=null,q=g.q[0];for(const x of g.q){const y=await I.place(x,g.verb);if(y&&(!r||y.score>r.score)){r=y;q=x}}
   const sc=r?.score||0,sure=r&&(r.kind!=='name'||sc>=5.5||sc>=4&&r.len>=4);if(cmd.length&&!sure)return{cs:cmd,s:9}
