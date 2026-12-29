@@ -10,7 +10,7 @@ import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
 import {bin,jz,D,ground,network} from './data.js'
 import * as C from './city.js'
 import {pipes,PU} from './pipes.js'
-import {read,street} from './street.js'
+import {read,street,juncs} from './street.js'
 import {ui} from './ui.js'
 import {voice} from './voice.js'
 import {satellite} from './sat.js'
@@ -19,12 +19,12 @@ const $=s=>document.querySelector(s),bar=(p,t)=>{$('#load u').style.width=p+'%';
 document.title=CT.name+' 상수도 3D 물흐름';$('#top h1').textContent=document.title;$('#load b').textContent=CT.name+' 지도를 불러오는 중'
 async function start(){
  await bar(4,'자료 목록');const M=await(await fetch(D+'meta.json')).json();const N=M.net
- const [tb,bb,rb,wb,nb,sc,lb,cb]=await Promise.all([bin(D+'terrain.bgz'),bin(D+'buildings.bgz'),bin(D+'roads.bgz'),bin(D+'water.bgz'),bin(D+'network.bgz'),jz(D+'scenario.bgz'),bin(D+'lanes.bgz'),bin(D+'cover.bgz')]);await bar(35,'지형')
+ const [tb,bb,rb,wb,nb,sc,lb,cb,jb]=await Promise.all([bin(D+'terrain.bgz'),bin(D+'buildings.bgz'),bin(D+'roads.bgz'),bin(D+'water.bgz'),bin(D+'network.bgz'),jz(D+'scenario.bgz'),bin(D+'lanes.bgz'),bin(D+'cover.bgz'),M.lanes.junc?bin(D+'junc.bgz'):null]);await bar(35,'지형')
  const G=ground(M.base,tb),E=network(nb,N.n,N.nc)
  const R=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:false,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.shadowMap.autoUpdate=false;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0
  const S=new THREE.Scene(),SP=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,2,90000);S.fog=new THREE.FogExp2(0xb9c9d3,.000022)
  await bar(45,`건물 ${M.buildings.stats.total.toLocaleString()}동`);const B=C.buildings(bb,M.buildings.tiles,G);await bar(70,'도로와 하천')
- const wood=C.cover(cb,M.cover,M.base),terr=C.terrain(G,B.dens),roads=C.surface(rb,M.surface.roads.tiles,C.roadMat(),0),water=C.surface(wb,M.surface.water.tiles,C.waterMat(),0),tree=C.trees(G,wood,N.tanks.map(t=>[...t.p,Math.sqrt((t.vol||20000)/5/Math.PI)+5])),pit=C.pit(G);pit.visible=false;const str=street(read(lb,M.lanes),M.lanes,G);S.add(terr,roads,water,B.grp,tree,pit,str)
+ const wood=C.cover(cb,M.cover,M.base),terr=C.terrain(G,B.dens),roads=C.surface(rb,M.surface.roads.tiles,C.roadMat(),0),water=C.surface(wb,M.surface.water.tiles,C.waterMat(),0),tree=C.trees(G,wood,N.tanks.map(t=>[...t.p,Math.sqrt((t.vol||20000)/5/Math.PI)+5])),pit=C.pit(G);pit.visible=false;const str=street(jb?juncs(read(lb,M.lanes),jb,M.lanes.junc):read(lb,M.lanes),M.lanes,G);S.add(terr,roads,water,B.grp,tree,pit,str)
  await bar(82,`수도관 ${N.stats.km.toLocaleString()} km`);const P=pipes(E,N.mains);SP.add(P.dist,P.trans)
  // 정수장·배수지
  const fac=new THREE.Group();const tm=new THREE.MeshStandardMaterial({color:0xcfd8dc,roughness:.55}),wm=new THREE.MeshStandardMaterial({color:0x1d6f8f,roughness:.08}),v3=(p,z)=>new THREE.Vector3(p[0],z,-p[1]);S.add(fac)
