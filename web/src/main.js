@@ -19,12 +19,13 @@ import {renderer,ratio,help,Q,GLError} from './gl.js'
 const $=s=>document.querySelector(s),bar=(p,t)=>{$('#load u').style.width=p+'%';$('#load span').textContent=t;return new Promise(r=>setTimeout(r,20))}
 document.title=CT.name+' 상수도 3D 물흐름';$('#top h1').textContent=document.title;$('#load b').textContent=CT.name+' 지도를 불러오는 중'
 async function start(){
+ const R=await renderer($('#gl'),t=>bar(3,t))
  await bar(4,'자료 목록');const M=await(await fetch(D+'meta.json')).json();const N=M.net
  const [tb,bb,rb,wb,nb,sc,lb,cb,jb]=await Promise.all([bin(D+'terrain.bgz'),bin(D+'buildings.bgz'),bin(D+'roads.bgz'),bin(D+'water.bgz'),bin(D+'network.bgz'),jz(D+'scenario.bgz'),bin(D+'lanes.bgz'),bin(D+'cover.bgz'),M.lanes.junc?bin(D+'junc.bgz'):null]);await bar(35,'지형')
  const G=ground(M.base,tb),E=network(nb,N.n,N.nc)
- const R=await renderer($('#gl'),t=>bar(40,t));R.setPixelRatio(ratio());R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.shadowMap.autoUpdate=false;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0
+ R.setPixelRatio(ratio());R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.shadowMap.autoUpdate=false;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0
  const S=new THREE.Scene(),SP=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,2,90000);S.fog=new THREE.FogExp2(0xb9c9d3,.000022)
- await bar(45,`건물 ${M.buildings.stats.total.toLocaleString()}동`);const B=C.buildings(bb,M.buildings.tiles,G);await bar(70,'도로와 하천')
+ await bar(45,`건물 ${M.buildings.stats.total.toLocaleString()}동`);const B=C.buildings(bb,M.buildings.tiles,G,Q.lite);await bar(70,'도로와 하천')
  const wood=C.cover(cb,M.cover,M.base,Q.lite),terr=C.terrain(G,B.dens),roads=C.surface(rb,M.surface.roads.tiles,C.roadMat(),0),water=C.surface(wb,M.surface.water.tiles,C.waterMat(),0),tree=C.trees(G,wood,N.tanks.map(t=>[...t.p,Math.sqrt((t.vol||20000)/5/Math.PI)+5])),pit=C.pit(G);pit.visible=false;const str=street(jb?juncs(read(lb,M.lanes),jb,M.lanes.junc):read(lb,M.lanes),M.lanes,G);S.add(terr,roads,water,B.grp,tree,pit,str)
  await bar(82,`수도관 ${N.stats.km.toLocaleString()} km`);const P=pipes(E,N.mains);SP.add(P.dist,P.trans)
  // 정수장·배수지
@@ -73,9 +74,10 @@ if(d.y>.02){vec2 q=d.xz/(d.y+.12)*1.6;float f=.5*n(q)+.25*n(q*2.1)+.13*n(q*4.3)+
   if(st.spin&&!fly){const o=cam.position.clone().sub(ctl.target).applyAxisAngle(new THREE.Vector3(0,1,0),st.spin*dt*.16);cam.position.copy(ctl.target).add(o)}
   if(!fly&&!st.cut)settle();ctl.update();const gy=G.at(cam.position.x,-cam.position.z);if(cam.position.y<gy+2.5)cam.position.y=gy+2.5;const d=cam.position.distanceTo(ctl.target);cam.near=Math.max(.6,Math.min(d*.05,cam.position.y-gy));cam.far=Math.max(60000,d*4);cam.updateProjectionMatrix()
   if(st.dirty||cam.position.distanceTo(ls)>d*.04){ls.copy(cam.position);st.dirty=false;const e=THREE.MathUtils.clamp(d*1.05,140,9000),sc_=sun.shadow.camera,tx=ctl.target;sc_.left=sc_.bottom=-e;sc_.right=sc_.top=e;sc_.near=10;sc_.far=e*4+3000;sc_.updateProjectionMatrix();sun.target.position.copy(tx);sun.position.copy(tx).addScaledVector(sun.userData.dir,e*2+1200);sun.shadow.normalBias=Math.max(.15,e/2500);sun.target.updateMatrixWorld();R.shadowMap.needsUpdate=true;tree.userData.update(tx.x,-tx.z,d)}
+  if(B.grp.visible&&B.update(cam.position))st.dirty=true
   sat.update(ctl.target.x,-ctl.target.z,d);tree.visible=tree.visible&&st.tree!==false
   if(str.visible&&!fly&&str.userData.update(ctl.target.x,-ctl.target.z,d))st.dirty=true
   P.hour(st.h);PU.uT.value=t/1000;C.U.time.value=t/1000;PU.uPix.value=2*Math.tan(cam.fov*Math.PI/360)/innerHeight*(d>9000?.8:1.25);PU.uLam.value=2**Math.round(Math.log2(Math.max(6,d/26)));PU.uMin.value=Math.max(st.minDn,d>9000?120:0);PU.uEx.value=st.cut?3:st.ex;PU.uFar.value=d<600?60+d*4*(1+(d/300)**2):1e9;PU.uAlpha.value=st.cut?1:st.xray;C.U.ghost.value=st.cut?0:st.ghost||0;P.dist.visible=st.distr;P.trans.visible=st.trans;pp.enabled=!st.cut;if(st.cut){if(P.dist.parent!==S)S.add(P.dist,P.trans)}else if(P.dist.parent!==SP)SP.add(P.dist,P.trans)
   bd.visible=st.bd!==false&&d>420;if(leak.visible){const k=(t/1400)%1,s=Math.max(12,d*.05);ring.scale.setScalar(s*(.2+k));ring.material.opacity=1-k;const a=drop.geometry.attributes.position;for(let i=0;i<300;i++){const q=(t/900+i*.618)%1,g=i*2.4;a.setXYZ(i,Math.cos(g)*q*s*.22,(q*2.2-q*q*2.4)*s*.28,Math.sin(g)*q*s*.22)}a.needsUpdate=true}
   ao.enabled=st.q&&d<5000;comp.render(dt);I.labels(cam,d,v);I.compass(cam,ctl);api.frames=(api.frames||0)+1;requestAnimationFrame(frame)};requestAnimationFrame(frame);window.__app=api;setTimeout(()=>{$('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),700)},300)}
-start().catch(e=>{console.error(e);if(e instanceof GLError)return help('3D 화면을 열지 못했습니다');$('#load b').textContent='불러오지 못했습니다';$('#load span').textContent=e.message})
+start().catch(e=>{console.error(e);if(e instanceof GLError){bar(60,'평면 지도로 여는 중');return import('./flat.js').then(f=>f.flat(e.message)).then(()=>{document.body.classList.add('flat');$('#load')?.remove()}).catch(x=>{console.error(x);help('지도를 열지 못했습니다','키보드의 F5를 눌러 다시 열어 주세요.')})}$('#load b').textContent='불러오지 못했습니다';$('#load span').textContent=e.message})
