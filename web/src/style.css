@@ -11,7 +11,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 
 /* 위: 메뉴 단추와 제목 */
 #top{position:fixed;left:16px;top:16px;display:flex;align-items:center;gap:12px;padding:7px;z-index:2}
-#top button{display:flex;align-items:center;gap:8px;height:40px;font-weight:600;white-space:nowrap}#top svg{width:20px;height:20px;flex:none}#menu{background:var(--acc);color:#fff}#menu:hover{background:#8445ff}#clean{padding:0 10px}
+#top button{display:flex;align-items:center;gap:8px;height:40px;font-weight:600;white-space:nowrap}#top svg{width:20px;height:20px;flex:none}#menu{background:var(--acc);color:#fff}#menu:hover{background:#8445ff}#set{padding:0 14px}
 #top h1{font-size:16px;line-height:1.3;margin:0;letter-spacing:-.02em;white-space:nowrap}#truth{margin:0;font-size:12px;line-height:1.4;color:var(--warn);max-width:300px}
 
 /* 오른쪽 위: 이동 */
@@ -49,15 +49,23 @@ svg.ch{width:100%;display:block;margin:4px 0;stroke:none;cursor:crosshair;touch-
 /* 지도 이름표 */
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:12.5px;padding:3px 9px;border-radius:8px;background:rgba(15,17,21,.86);will-change:transform}.lb.gu{background:none;font-size:18px;font-weight:700;letter-spacing:-.02em;text-shadow:0 0 7px #000,0 0 2px #000;color:#fff}.lb.plant{background:#0d5c9c;font-weight:600;font-size:13.5px}.lb.tank{color:#c9ecff}.lb.block{font-weight:600;color:#ffd9ab}.lb.sen,.lb.leak{margin-top:-26px;padding:5px 11px 6px;border:1px solid var(--line);font-variant-numeric:tabular-nums}.lb.sen::after,.lb.leak::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:26px;background:#fff}.lb small{display:block;font-size:12px;line-height:1.3;color:var(--mut)}.lb.sen b{font-size:16px;line-height:1.25;font-weight:500}.lb.leak{background:#b3261a;color:#fff;border-color:#ff8a7e;z-index:1}.lb.leak small{color:#ffe1dd}.lb.leak b{font-size:18px;line-height:1.25;font-weight:600}
 
-/* 화면만 보기: 메뉴 단추와 가상 자료 안내만 남긴다 */
-.clean #views,.clean #time,.clean #legend,.clean #comp,.clean #clean,.clean h1{display:none}.clean #top{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0}.clean #truth{max-width:none;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000}.clean #attr{right:16px}
+/* 한반도 지도 */
+#kr{position:fixed;left:16px;bottom:16px;width:92px;aspect-ratio:336/530;border-radius:var(--r);border:1px solid transparent;transition:width .22s cubic-bezier(.2,.8,.2,1),background .2s;z-index:2;filter:drop-shadow(0 1px 3px #000a)}#kr svg{display:block;width:100%;height:100%;stroke:none}
+#kr .ld{fill:rgba(15,17,21,.62);stroke:#fff;stroke-width:4;stroke-linejoin:round}#kr circle{fill:#fff}#kr circle.on{r:17px;fill:var(--acc);stroke:#fff;stroke-width:5}#kr .ln{stroke:#fff9;stroke-width:1.2;opacity:0}#krt{position:absolute;inset:0;padding:0;background:none}
+.kc{position:absolute;transform:translateY(-50%);height:25px;padding:0 9px;border-radius:7px;font-size:13px;line-height:25px;font-weight:600;white-space:nowrap;background:#2b2e37;visibility:hidden;opacity:0}.kc.l{transform:translate(-100%,-50%)}.kc:hover{background:#4a4e5c}.kc[aria-current]{background:var(--acc)}
+#kr.open{z-index:4;width:min(282px,calc((100vh - 120px)*.634));background:var(--pan);border-color:var(--line)}#kr.open .ld{fill:#3b404c;stroke:#ffffff8c;stroke-width:1.5}#kr.open .ln{opacity:1}#kr.open .kc{visibility:visible;opacity:1;transition:opacity .15s .1s}#kr.open circle.on{r:7px;stroke-width:2}
+body:not(.clean) #kr{bottom:92px}.menu #kr{display:none}
+
+/* 지도만 보기: 메뉴 단추, 한반도 지도, 마이크만 남긴다. 가상 자료 안내는 오른쪽 아래 작은 글로 둔다 */
+#attr span+span:not([hidden])::before{content:" · "}body:not(.clean) #va,body:not(.clean) #va+span::before{display:none}
+.clean #views,.clean #legend,.clean #comp,.clean #set,.clean #top>div,.clean #time>:not(#mic){display:none}.clean #top{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0}.clean #top button{box-shadow:var(--sh)}.clean #time{width:auto;padding:10px;border-radius:50%}.clean #attr{right:16px}.clean #right{top:16px;max-height:calc(100vh - 110px)}
 
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#0c0e12;transition:opacity .6s;z-index:9}#load b{font-size:22px;letter-spacing:-.02em}#load i{display:block;width:300px;height:4px;background:#ffffff1c;margin:16px 0 8px;border-radius:2px}#load u{display:block;height:100%;width:0;background:var(--hi);border-radius:2px;transition:width .3s}#load span{color:var(--mut)}
 
 /* 위 메뉴는 늘 한 줄. 좁으면 간격을 줄이고(tight), 그래도 넘치면 제목 아래 줄로 내린다(stack). ui.js의 fit()이 잰다 */
 .tight #views button{padding:0 7px}.tight #views .bk{padding:0 6px}.tight #views .g{padding-left:4px}
 .stack #views{top:92px;left:16px;right:auto;overflow:auto;scrollbar-width:none}.stack #left,.stack #right{top:160px;max-height:calc(100vh - 252px)}
-@media(max-width:1240px){#legend{bottom:88px}}
+@media(max-width:1240px){#legend{bottom:88px}body:not(.clean) #kr{bottom:160px}}
 @media(max-width:760px){#top{left:12px;right:12px;top:12px;gap:10px}#top>div{flex:1;min-width:0}#top h1{font-size:15px}#menu{padding:0 10px}#views,.stack #views{left:12px;top:92px;max-width:calc(100vw - 24px)}
- #left,#right,.stack #left,.stack #right{left:12px;right:12px;width:auto;top:auto;bottom:86px;max-height:46vh;z-index:3}#left{transform:translateY(14px)}#time{width:calc(100vw - 24px);bottom:12px}#dem{display:none}#legend{left:12px;bottom:84px;height:52px}#legend span{width:150px}#comp{right:12px;bottom:84px;width:52px;height:52px}#say{bottom:148px}#attr{right:16px;bottom:140px}.clean #top{right:auto}.clean #attr{bottom:12px}}
+ #left,#right,.stack #left,.stack #right{left:12px;right:12px;width:auto;top:auto;bottom:86px;max-height:46vh;z-index:3}#left{transform:translateY(14px)}#time{width:calc(100vw - 24px);bottom:12px}#dem{display:none}#legend{left:12px;bottom:84px;height:52px}#legend span{width:150px}#comp{right:12px;bottom:84px;width:52px;height:52px}#say{bottom:148px}#attr{right:16px;bottom:140px}.clean #top{right:auto}.clean #attr{bottom:12px;right:12px;max-width:34vw;text-align:right;font-size:11px}#kr{left:12px;bottom:12px;width:74px}body:not(.clean) #kr{bottom:144px}.clean #time{width:auto}.clean #right{top:auto;bottom:86px;max-height:46vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

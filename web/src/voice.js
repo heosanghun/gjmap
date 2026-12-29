@@ -99,7 +99,7 @@ export function voice(A,I){const {N,M,st}=A,$=s=>document.querySelector(s),btn=$
   case'boost':{uncut();I.clear();const p=N.boosters[c.i];A.go(p.p[0],p.p[1],260,.95,.4);return`${ro(p.name)} 이동했습니다`}
   case'cross':{const n=I.cross();return n?`가까운 교차로로 이동했습니다. ${n}`:'신호 교차로를 찾지 못했습니다'}
   case'mt':uncut();I.clear();A.go(...C.peak.at);return`${ro(C.peak.name)} 이동했습니다`
-  case'city':setTimeout(()=>goCity(c.id),700);return`${CITIES[c.id].name} 화면을 엽니다`
+  case'city':setTimeout(()=>goCity(c.id,!document.body.classList.contains('clean')),700);return`${CITIES[c.id].name} 화면을 엽니다`
   case'find':{uncut();const r=c.r;if(!r||!r.score)return r?.kind==='addr'?`${r.want}번지에는 건물 자료가 없습니다`:`"${c.q}" 이름의 건물이나 주소를 찾지 못했습니다`;last={r,i:0};I.visit(r);return told(r,0)}
   case'next':{if(!last||last.r.groups.length<2)return'이어서 보여 드릴 다른 곳이 없습니다';uncut();last.i=(last.i+1)%last.r.groups.length;I.visit(last.r,last.i);return told(last.r,last.i)}
   case'scen':{let i=cur(),n='';if(i<0){i=0;run({k:'block',i});n=`소블록 ${ctx.blocks[0]}에서 `}A.scenario(i,c.s);I.block(i);return n+{leak:'누수 상황을 보여 드립니다',rev:'유향 반전 상황을 보여 드립니다',base:'정상 상태로 돌렸습니다'}[c.s]}
