@@ -8,7 +8,8 @@ export const CITIES={
  seoul:{map:[126.98,37.57,'R',-6],name:'서울',say:'"서울시청으로 이동", "서울대 보여줘", "역삼동 보여줘", "서울역으로 가줘", "다음"',dir:'data-seoul/',home:null,tag:'예시',peak:{re:/북한산/,name:'북한산',at:[152,9983,6500,1.05,.9]},zones:{}},
  busan:{map:[129.07,35.18,'R',14],name:'부산',say:'"부산시청으로 이동", "부산대 보여줘", "온천동 보여줘", "부산역으로 가줘", "다음"',dir:'data-busan/',home:null,tag:'예시',peak:{re:/금정산/,name:'금정산',at:[-2498,11111,6500,1.05,.9]},zones:{}},
  daegu:{map:[128.60,35.87,'R',-14],name:'대구',say:'"대구시청으로 이동", "경북대 보여줘", "범어동 보여줘", "동대구역으로 가줘", "다음"',dir:'data-daegu/',home:[0,1500,27000],tag:'예시',peak:{re:/팔공산/,name:'팔공산',at:[8145,16230,7500,1.05,.9]},zones:{}},
- ulsan:{map:[129.31,35.54,'R',1],name:'울산',say:'"울산시청으로 이동", "울산대 보여줘", "삼산동 보여줘", "태화강역으로 가줘", "다음"',dir:'data-ulsan/',home:[-1000,1500,26000],tag:'예시',peak:{re:/문수산/,name:'문수산',at:[-8585,-678,6500,1.05,.9]},zones:{}}}
+ ulsan:{map:[129.31,35.54,'R',1],name:'울산',say:'"울산시청으로 이동", "울산대 보여줘", "삼산동 보여줘", "태화강역으로 가줘", "다음"',dir:'data-ulsan/',home:[-1000,1500,26000],tag:'예시',peak:{re:/문수산/,name:'문수산',at:[-8585,-678,6500,1.05,.9]},zones:{}},
+ jeju:{map:[126.53,33.42,'R',-2],name:'제주',say:'"제주시청으로 이동", "제주대 보여줘", "노형동 보여줘", "제주국제공항으로 가줘", "다음"',dir:'data-jeju/',home:null,tag:'예시',peak:{re:/한라산|백록담/,name:'한라산',at:[-150,-15290,9000,1.05,.9]},zones:{}}}
 const q=new URLSearchParams(location.search).get('city')
 export const CITY=CITIES[q]?q:'gwangju',C=CITIES[CITY]
 // 첫 화면 위치: 정해 두지 않은 도시는 시 경계 전체가 들어오게 잡는다

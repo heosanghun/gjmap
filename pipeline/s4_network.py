@@ -114,7 +114,7 @@ def where(xy):
     return '',''
 amb=[i for i,k in enumerate(TK) if k.get('ambiguous')]
 if len(amb)==2 and where(TX[amb[0]])[0]=='서구' and where(TX[amb[1]])[0]!='서구': TX[amb]=TX[amb[::-1]]    # 서구의 배수지는 풍암(3,000m3) 한 곳
-used=np.unique(np.r_[ea,eb]); nt=cKDTree(N[used]); zones=sorted({k['zone'] for k in TK if not k.get('off')}); Z={}
+used=np.unique(np.r_[ea,eb]); lb_=connected_components(sp.coo_matrix((np.ones(len(ea)),(ea,eb)),(len(N),)*2),False)[1][used]; used=used[lb_==np.bincount(lb_).argmax()]; nt=cKDTree(N[used]); zones=sorted({k['zone'] for k in TK if not k.get('off')}); Z={}
 for zn in zones:
     ii=[i for i,k in enumerate(TK) if k['zone']==zn and not k.get('off')]; xy=TX[ii].mean(0); vol=sum(TK[i]['vol'] or 0 for i in ii); d,j=nt.query(xy); Z[zn]={'vol':vol,'plant':TK[ii[0]]['plant'],'node':int(used[j]),'d':d,'xy':xy,'dem':TK[ii[0]].get('dem'),'lwl':TK[ii[0]].get('lwl'),'hwl':TK[ii[0]].get('hwl')}
     if any(Z[o_]['node']==Z[zn]['node'] for o_ in Z if o_!=zn):      # 이미 다른 배수지가 붙은 절점이면 다음으로 가까운 절점
@@ -285,8 +285,9 @@ def build_mains(zd):
             for k_ in((x,y),(y,x)):
                 if k_ not in E_ or cw[j]<cw[E_[k_]]: E_[k_]=j
         g_=sp.csr_matrix((np.minimum(1e9,[cw[j] for j in E_.values()]),(np.array([k_[0] for k_ in E_]),np.array([k_[1] for k_ in E_]))),(len(N),)*2)
+        lb_=sp.csgraph.connected_components(g_,directed=False)[1]; u_=np.asarray(used); u_=u_[lb_[u_]==np.bincount(lb_[u_]).argmax()]     # 떨어진 길 조각에 있는 정수장은 가장 큰 도로망의 가까운 곳에 잇는다
         for pid in PID:
-            s0=int(used[nt.query(PX[pid])[1]]); D_,P_=dijkstra(g_,indices=s0,return_predecessors=True); down=collections.defaultdict(list)
+            s0=int(u_[np.argmin(np.hypot(*(N[u_]-PX[pid]).T))]); D_,P_=dijkstra(g_,indices=s0,return_predecessors=True); down=collections.defaultdict(list)
             for zn in zones:
                 if Z[zn]['plant']!=pid: continue
                 n=Z[zn]['node']; assert np.isfinite(D_[n]),zn
