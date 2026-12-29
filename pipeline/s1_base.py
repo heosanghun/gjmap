@@ -5,7 +5,7 @@ from scipy.ndimage import gaussian_filter
 t=T(); os.makedirs(CACHE,exist_ok=True)
 G=[];C=[];N=[];LAND=None
 for p in layers(find('*ADM_SECT_UMD*.zip','*ADM_SECT_UMD*.shp'))[:1]:
-    g,f=read(p); code=np.array([str(c) for c in f['EMD_CD']]); keep=np.isin([c[:5] for c in code],GU5)
+    g,f=read(p); code=np.array([str(c) for c in f['EMD_CD']]); keep=np.isin([c[:5] for c in code],GU5)&~np.isin(code,CT.get('skip',[]))
     print(p,'fields',list(f)); LAND=shapely.make_valid(g); G=shapely.make_valid(g[keep]);C=code[keep];N=np.array(f['EMD_NM'],dtype=object)[keep]
 assert len(G),'읍면동 경계를 찾지 못함'
 gu={}
