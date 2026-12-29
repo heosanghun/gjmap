@@ -7,7 +7,7 @@ def _bld():
     global _b
     if _b is None:
         c=pickle.load(open(os.path.join(CACHE,'bld_src.pkl'),'rb')); g=np.concatenate([shapely.from_wkb(np.array(x,object)) for x in c['g'] if len(x)]); F={k:np.concatenate([f[k] for f,x in zip(c['f'],c['g']) if len(x)]) for k in('A4','A5')}
-        ce=shapely.centroid(g); _b=(np.array([str(v).split()[-1] for v in F['A4']]),np.array([str(v) for v in F['A5']]),np.array([str(v) for v in F['A4']]),np.column_stack([shapely.get_x(ce),shapely.get_y(ce)]),shapely.area(g))
+        ce=shapely.centroid(g); _b=(np.array([(str(v or '').split() or [''])[-1] for v in F['A4']]),np.array([str(v) for v in F['A5']]),np.array([str(v) for v in F['A4']]),np.column_stack([shapely.get_x(ce),shapely.get_y(ce)]),shapely.area(g))
     return _b
 _r={}
 def _road(rn):

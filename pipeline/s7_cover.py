@@ -22,7 +22,9 @@ def src(paths):
     o=[]
     for p in layers(paths): o.append(read(p,columns=[],bbox=bx)[0])
     return np.concatenate(o) if o else np.array([],object)
-B=paint(g); t('건물'); K=paint(src(find('*실폭도로*.zip','TL_SPRD_RW*.shp')),True); t('도로'); A=paint(src(find('*E0032111*.zip','*실폭하천*.zip','*E0032111*.shp',shared=True)),True); t('하천')
+B=paint(g); t('건물'); K=paint(src(find('*실폭도로*.zip','TL_SPRD_RW*.shp')),True); t('도로'); A=paint(src(find('*E0032111*.zip','*실폭하천*.zip','*E0032111*.shp',shared=True)),True); SEA=pickle.load(open(os.path.join(CACHE,'admin.pkl'),'rb')).get('sea')
+if SEA is not None: A=A|paint(np.array([SEA],object),True)
+t('하천')
 db=distance_transform_edt(~B)*s; dk=distance_transform_edt(~K)*s
 X,Y=np.meshgrid(x0+(np.arange(W*F)+.5)*s,y0+(np.arange(H*F)+.5)*s); z=gr(X,Y); gy,gx=np.gradient(gaussian_filter(z,2),s); sl=np.hypot(gx,gy); t('경사')
 free=(db>7)&(dk>5)&~A; ok=lambda a,b_,v:np.clip((v-a)/(b_-a),0,1)

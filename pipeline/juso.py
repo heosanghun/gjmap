@@ -62,7 +62,7 @@ def fill(g,F,t):
     # 도로명주소에서 통째로 사라진 동네: 40 m 안의 건물 6동 이상 가운데 60% 넘게 없어졌고 그런 건물이 20동 넘게 이어지면 헐린 구역으로 본다
     w=np.nonzero(aB>35)[0]; gone=(aB>35)&(covB<.12)&~np.array([S(v)[:4]>='2012' for v in F['A13']]); nb=cKDTree(cB[w]).query_ball_point(cB[w],40); sc=np.array([len(x)>=6 and gone[w[x]].mean()>.6 for x in nb]); K=w[sc&gone[w]]; dz=np.zeros(len(B),bool)
     if len(K):
-        pr=cKDTree(cB[K]).query_pairs(60,output_type='ndarray'); _,lab=cg.connected_components(sp.coo_matrix((np.ones(len(pr)),(pr[:,0],pr[:,1])),(len(K),)*2)); ct=np.bincount(lab); K=K[(ct[lab]>=20)&~np.array([str(F['A4'][x]).split()[-1] in ALIVE for x in K])]; dz[K]=True
+        pr=cKDTree(cB[K]).query_pairs(60,output_type='ndarray'); _,lab=cg.connected_components(sp.coo_matrix((np.ones(len(pr)),(pr[:,0],pr[:,1])),(len(K),)*2)); ct=np.bincount(lab); K=K[(ct[lab]>=20)&~np.array([(str(F['A4'][x] or '').split() or [''])[-1] in ALIVE for x in K])]; dz[K]=True
         d,_=cKDTree(cB[K]).query(cB,distance_upper_bound=25); dz|=(d<25)&(aB<=35)&(covB<.12)          # 헐린 집에 딸린 작은 부속 건물
         bb=np.zeros(len(B)); np.maximum.at(bb,j,a/(aA[i]+aB[j]-a)); m2,_=cKDTree(cB[K]).query(cB,k=4,distance_upper_bound=45); dz|=(m2[:,3]<45)&(bb<.2)&(aB<400)&(covB<.6)&~np.array([S(v)[:4]>='2012' for v in F['A13']])   # 헐린 구역 안에서 짝을 찾지 못한 나머지
     old|=dz; pickle.dump({'dz':g[dz],'rb':A[np.intersect1d(n,np.nonzero(rb)[0])]},open(os.path.join(CACHE,'redev.pkl'),'wb'))
@@ -76,7 +76,7 @@ def fill(g,F,t):
         hp=[shapely.Polygon(np.array(h['outer'])-O,[np.array(h['hole'])-O] if 'hole' in h else []) for h in hs]; c=shapely.centroid(G); keep=~np.any([shapely.within(c,shapely.Polygon(p.exterior)) for p in hp],axis=0)
         v={'A3':lambda h:'','A4':lambda h:f"{CT['full']} {h['gu']} {h['dong']}",'A5':lambda h:h['jibun'],'A8':lambda h:h['use']+'000','A9':lambda h:UN[h['use']],'A24':lambda h:h['name'],'A16':lambda h:float(h['h']),'A14':lambda h:0.0,'A26':lambda h:0.0,'A27':lambda h:0.0}
         G=np.concatenate([G[keep],np.array(hp,object)]); Q={c_:np.concatenate([w[keep],np.array([v[c_](h) if c_ in v else (round(p.area,1) if c_=='A12' else None) for h,p in zip(hs,hp)],object)]) for c_,w in Q.items()}; J=np.r_[J[keep],np.full(len(hs),2)]; st['hand']=len(hs); print('손으로 잰 건물',len(hs),'뺀 옛 도형',int((~keep).sum()))
-    ar=shapely.area(G).round(); ed=np.array([str(v).split()[-1] if v else '' for v in Q['A4']]); x=np.zeros(len(G),bool)
+    ar=shapely.area(G).round(); ed=np.array([(str(v or '').split() or [''])[-1] for v in Q['A4']]); x=np.zeros(len(G),bool)
     for d_,b_,m in GONE: x|=(ed==d_)&(Q['A5']==b_)&(ar==m)
     print('공원 등으로 바뀐 곳의 건물',int(x.sum()),'뺌'); G=G[~x]; Q={c_:w[~x] for c_,w in Q.items()}; J=J[~x]; st['juso']=int(np.isin(J,(1,3)).sum())
     return G,Q,J,st

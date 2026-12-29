@@ -136,8 +136,8 @@ if any(k.get('own') for k in TK):
     # 배수지마다 공식 급수지역(동, 읍면)이 있는 도시: 그 동의 수요를 맡은 배수지끼리 용량대로 나눈다. 맡은 곳이 없는 동은 pool 배수지가 나눠 맡는다
     dn_=np.full(len(N),-1); nm_=[n for c,n,g in dong]
     for q_,(c,n,g) in enumerate(dong): shapely.prepare(g); dn_[shapely.contains_xy(g,N)]=q_
-    ow={zn:[x for k in TK if k['zone']==zn for x in k.get('own',[])] for zn in zones}; po={k['zone'] for k in TK if k.get('pool')}; M_=np.array([[n in ow[zn] for n in nm_]+[False] for zn in zones]); v_=np.array([Z[k]['vol'] or 15000 for k in zones],float); qd=np.bincount(dn_[dn_>=0],nd[dn_>=0],len(nm_)); de_=np.zeros(len(zones))
-    for x_ in ow.values(): assert set(x_)<=set(nm_),x_
+    ow={zn:[x for k in TK if k['zone']==zn for x in k.get('own',[])] for zn in zones}; po={k['zone'] for k in TK if k.get('pool')}; fn_=[f'{gu_of(c)} {n}' for c,n,g in dong]; M_=np.array([[n in ow[zn] or f in ow[zn] for n,f in zip(nm_,fn_)]+[False] for zn in zones]); v_=np.array([Z[k]['vol'] or 15000 for k in zones],float); qd=np.bincount(dn_[dn_>=0],nd[dn_>=0],len(nm_)); de_=np.zeros(len(zones))
+    for x_ in ow.values(): assert set(x_)<=set(nm_)|set(fn_),set(x_)-set(nm_)-set(fn_)      # 이름이 겹치는 동은 '구 동'으로 적는다
     for q_ in range(len(nm_)):
         m=M_[:,q_] if M_[:,q_].any() else np.array([k in po for k in zones]); de_[m]+=qd[q_]*v_[m]/v_[m].sum()
     for k,d_ in zip(zones,de_): Z[k]['dem']=max(float(d_),1e-3)
