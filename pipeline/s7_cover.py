@@ -25,9 +25,13 @@ def src(paths):
 B=paint(g); t('건물'); K=paint(src(find('*실폭도로*.zip','TL_SPRD_RW*.shp')),True); t('도로'); A=paint(src(find('*E0032111*.zip','*실폭하천*.zip','*E0032111*.shp',shared=True)),True); SEA=pickle.load(open(os.path.join(CACHE,'admin.pkl'),'rb')).get('sea')
 if SEA is not None: A=A|paint(np.array([SEA],object),True)
 t('하천')
-db=distance_transform_edt(~B)*s; dk=distance_transform_edt(~K)*s
-X,Y=np.meshgrid(x0+(np.arange(W*F)+.5)*s,y0+(np.arange(H*F)+.5)*s); z=gr(X,Y); gy,gx=np.gradient(gaussian_filter(z,2),s); sl=np.hypot(gx,gy); t('경사')
-free=(db>7)&(dk>5)&~A; ok=lambda a,b_,v:np.clip((v-a)/(b_-a),0,1)
+edt=lambda m:(distance_transform_edt(m)*s).astype(np.float32)
+db=edt(~B); dk=edt(~K)
+z=np.zeros((H*F,W*F),np.float32); sl=z.copy()      # 큰 도시도 메모리에 들어가게 가로 띠로 나눠 계산한다
+for a in range(0,H*F,1000):
+    lo,hi=max(a-12,0),min(a+1012,H*F); X,Y=np.meshgrid(x0+(np.arange(W*F)+.5)*s,y0+(np.arange(lo,hi)+.5)*s); q=gr(X,Y); gy,gx=np.gradient(gaussian_filter(q,2),s); e=min(a+1000,H*F); z[a:e]=q[a-lo:e-lo]; sl[a:e]=np.hypot(gx,gy)[a-lo:e-lo]
+del X,Y,q,gy,gx; t('경사')
+free=(db>7)&(dk>5)&~A; ok=lambda a,b_,v:np.clip((v-a)/np.float32(b_-a),0,1)
 wood=np.where(free,ok(.085,.15,sl)*ok(5,16,db+4),0); far=ok(60,160,np.minimum(db,dk*1.5)); wood=np.maximum(wood,np.where(free,ok(.05,.10,sl)*far,0))
 wood*=ok(22,40,z)
 # 같은 지번에 큰 건물이 여럿이면 그 사이는 숲이 아니라 마당이다. 학교건물이 모인 곳의 빈 땅은 운동장으로 본다

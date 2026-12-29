@@ -33,7 +33,7 @@ def locate(k,A,gr):
     return level(p,k,A,gr) if 'lwl' in k else p
 def _locate(k,A,gr):
     if 'll' in k: k['loc']='ll'; return ll2xy(*k['ll'])
-    if 'xy' in k: k['loc']='xy'; return np.array(k['xy'],float)
+    if 'xy' in k: k['loc']=k.get('how','xy'); return np.array(k['xy'],float)
     gu,dong,ji=k.get('gu'),k.get('dong'),k.get('jibun')
     if ji:
         d,j,full,xy,ar=_bld(); m=(d==dong)&np.array([gu in v if gu else True for v in full]); i=np.nonzero(m)[0]; mt=ji.startswith('산')
