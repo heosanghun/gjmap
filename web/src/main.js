@@ -1,3 +1,4 @@
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import * as THREE from 'three'
 import {MapControls} from 'three/examples/jsm/controls/MapControls.js'
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
