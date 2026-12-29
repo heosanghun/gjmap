@@ -6,7 +6,9 @@ const T=1000,LIFT=.52
 export function read(buf,M){const v=new DataView(buf),E=[],tiles=new Map();let o=0,q=M.n*32;for(let i=0;i<M.n;i++,o+=32){const n=v.getUint16(o+8,1),e={x:v.getFloat32(o,1),y:v.getFloat32(o+4,1),n,rn:v.getUint16(o+10,1),nl:v.getUint8(o+12),mot:v.getUint8(o+13),f:[v.getUint8(o+14),v.getUint8(o+15)],g:[v.getUint8(o+16),v.getUint8(o+17)],sw:v.getUint8(o+18)/20,cw:v.getUint8(o+19)/5,nb:[0,1,2,3,4,5].map(k=>v.getUint16(o+20+k*2,1))};
   const X=e.p=new Float32Array(n*2),L=e.l=new Float32Array(n),R=e.r=new Float32Array(n),S=e.s=new Float32Array(n);let a=0,b=0;for(let k=0;k<n;k++,q+=6){a+=v.getInt16(q,1);b+=v.getInt16(q+2,1);X[k*2]=e.x+a/50;X[k*2+1]=e.y+b/50;L[k]=v.getUint8(q+4)/5;R[k]=v.getUint8(q+5)/5;if(k)S[k]=S[k-1]+Math.hypot(X[k*2]-X[k*2-2],X[k*2+1]-X[k*2-1])}
   e.len=S[n-1];if(e.len<36)e.f=[0,0];          // 가까이 붙은 두 교차로 사이의 짧은 토막에는 시설을 두지 않는다
-  const m=(n>>1)*2,key=Math.floor(X[m]/T)+'_'+Math.floor(X[m+1]/T);if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(e);E.push(e)}return{E,tiles}}
+  const m=(n>>1)*2,key=Math.floor(X[m]/T)+'_'+Math.floor(X[m+1]/T);if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(e);E.push(e)}return{E,tiles,junc:new Map()}}
+// 교차로 안쪽 면. 자료가 없는 도시는 비워 둔다
+export function juncs(D,buf,L){for(const t of L)D.junc.set(t.x+'_'+t.y,{...t,buf});for(const k of D.junc.keys())if(!D.tiles.has(k))D.tiles.set(k,[]);return D}
 // 길 위의 한 점: s 거리, u 가로 위치(오른쪽 +)
 const at=(e,s,u)=>{s=Math.min(Math.max(s,0),e.len);let k=1;while(k<e.n-1&&e.s[k]<s)k++;const p=e.p,i=k*2,l=e.s[k]-e.s[k-1]||1,t=(s-e.s[k-1])/l,dx=(p[i]-p[i-2])/l,dy=(p[i+1]-p[i-1])/l;return{x:p[i-2]+(p[i]-p[i-2])*t+dy*u,y:p[i-1]+(p[i+1]-p[i-1])*t-dx*u,dx,dy}}
 const MARK=`float gF=1.;
@@ -18,10 +20,10 @@ float arS(vec2 p){return max(bx(p-vec2(0.,1.5),vec2(.09,1.5)),tri(p-vec2(0.,2.9)
 float arT(vec2 p,float d){p.x*=d;float s=max(bx(p-vec2(0.,1.2),vec2(.09,1.2)),bx(p-vec2(.3,2.4),vec2(.36,.14)));vec2 q=vec2(p.y-2.4,p.x-.6);return max(s,tri(q,.72,.75));}`
 export const laneMat=()=>patch(new THREE.MeshStandardMaterial({roughness:.88,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),{vh:'attribute vec4 aR;attribute vec4 aS;varying vec4 vR;varying vec4 vS;',vb:'vR=aR;vS=aS;',fh:'varying vec4 vR;varying vec4 vS;float gMk=0.,gLamp=0.;'+MARK,color:`
  // vR: u, s, 길이, 차도 반폭 / vS: 차로 수, 자동차전용, 깃발(시작+끝*4), 보도 폭
- float u=vR.x,s=vR.y,len=vR.z,hw=vR.w,nl=floor(vS.x+.5),lw=(hw-.35)*2./nl,au=abs(u);float fl=floor(vS.z+.5),f0=mod(fl,4.),f1=floor(fl/4.);bool mot=vS.y>.5;float px=max(fwidth(u),fwidth(s));gF=px;float fade=1.-smoothstep(1.2,5.,px);
+ float u=vR.x,s=vR.y,len=vR.z,hw=vR.w,nl=vS.x<0.?4.:floor(vS.x+.5),lw=(hw-.35)*2./nl,au=abs(u);float fl=floor(vS.z+.5),f0=mod(fl,4.),f1=floor(fl/4.);bool mot=vS.y>.5;float px=max(fwidth(u),fwidth(s));gF=px;float fade=1.-smoothstep(1.2,5.,px);
  float a=fb(vW.xz/6.),b=vn(vW.xz*1.7);vec3 asp=mix(vec3(.105,.108,.113),vec3(.17,.172,.175),a)*(.9+.2*b);
  float d0=s,d1=len-s;float side=step(0.,u);float dStop=mix(d0,d1,side),fe=mix(f0,f1,side);bool cr=fe>.5;bool cr0=f0>.5,cr1=f1>.5;
- float fu=fwidth(u),fs=fwidth(s);float lane=min(floor(au/lw),nl*.5-1.),lu=au-(lane+.5)*lw;asp*=1.-.13*exp(-pow((abs(lu)-.8)/.28,2.))*fade+.05*exp(-pow(lu/.35,2.))*fade;
+ float fu=fwidth(u),fs=fwidth(s);float lane=min(floor(au/lw),nl*.5-1.),lu=au-(lane+.5)*lw;if(vS.x<0.)asp*=.96;else asp*=1.-.13*exp(-pow((abs(lu)-.8)/.28,2.))*fade+.05*exp(-pow(lu/.35,2.))*fade;
  float grain=vn(vW.xz*9.)*.5+vn(vW.xz*23.)*.5;asp*=mix(1.,.82+.36*grain,1.-smoothstep(.05,.4,px));
  float crack=smoothstep(.035,.0,abs(fb(vW.xz/3.3)-.47))*step(.62,vn(vW.xz/17.));asp*=1.-.35*crack*(1.-smoothstep(.05,.3,px));
  float wy=0.,ww=0.;float in0=cr0?7.4:0.,in1=cr1?7.4:0.;float body=step(in0,d0)*step(in1,d1);
@@ -32,16 +34,18 @@ export const laneMat=()=>patch(new THREE.MeshStandardMaterial({roughness:.88,pol
  if(au<hw-.15){float st=smoothstep(0.,fu/.9+.001,.5-abs(fract(u/.9)-.5)-.25);st=mix(st,.5,smoothstep(.3,.9,fu));float z0=1.-smoothstep(-fs*.5,fs*.5+.001,abs(d0-3.)-2.),z1=1.-smoothstep(-fs*.5,fs*.5+.001,abs(d1-3.)-2.);ww=max(ww,st*max(cr0?z0:0.,cr1?z1:0.));}
  if(cr&&nl>3.5&&dStop>9.&&dStop<40.&&fade>0.){float r=dStop<24.?dStop-11.:dStop-29.;vec2 p=vec2(lu*(1.),5.2-r);float m=lane<.5?arT(p,-1.):lane>nl*.5-1.5?max(arS(p),0.):arS(p);if(lane>nl*.5-1.5&&nl>5.5)m=arT(p,1.);ww=max(ww,m);}
  float wear=.72+.28*smoothstep(.25,.6,fb(vW.xz*1.3));wear=mix(wear,.86,smoothstep(.1,.6,px));gMk=max(wy,ww)*wear*step(au,hw+.05);
- vec3 c=mix(asp,vec3(.78,.78,.75),ww*wear);c=mix(c,vec3(.80,.50,.06),wy*wear);
+ if(vS.x<0.)ww=wy=gMk=0.;vec3 c=mix(asp,vec3(.78,.78,.75),ww*wear);c=mix(c,vec3(.80,.50,.06),wy*wear);
  if(au>hw&&vS.w>.4){vec2 q=vec2(u*2.5,s*2.5);q.x+=.5*mod(floor(q.y),2.);vec2 g=abs(fract(q)-.5);float j=smoothstep(.5-.05-fwidth(q.x),.5,g.x)+smoothstep(.45-fwidth(q.y),.5,g.y);j*=1.-smoothstep(.06,.25,px);float hh=h2(floor(q));
   vec3 pv=mix(vec3(.37,.35,.33),vec3(.44,.40,.36),mix(hh,.5,smoothstep(.08,.4,px)))*(.88+.22*fb(vW.xz/4.));pv*=1.-.28*j;float cb=1.-smoothstep(.2,.24+fwidth(u),au-hw);float ta=ln(au-hw-.75,.3)*(1.-smoothstep(4.,9.,min(cr0?d0:99.,cr1?d1:99.)));pv=mix(pv,vec3(.66,.52,.12),ta*.8);c=mix(pv,vec3(.55,.55,.53),cb);gMk=0.;}
  else if(au>hw)c=asp*1.12;
- if(vS.w>1.9||mot){float sp=mot?40.:34.;float z=abs(mod(s+sp*.5*step(0.,-u),sp)-sp*.5);gLamp=exp(-(z*z+pow(au-hw*.72,2.))/95.);}
+ if(vS.x<0.)gLamp=.35;else if(vS.w>1.9||mot){float sp=mot?40.:34.;float z=abs(mod(s+sp*.5*step(0.,-u),sp)-sp*.5);gLamp=exp(-(z*z+pow(au-hw*.72,2.))/95.);}
  diffuseColor.rgb=c;`,rough:'roughnessFactor=mix(roughnessFactor,.6,gMk);',emi:'totalEmissiveRadiance+=uNight*(1.-uGhost)*diffuseColor.rgb*vec3(1.,.80,.55)*(gLamp*2.6+.10);'},'lane')
 export function ribbon(list,G){const p=[],r=[],s=[],n=[],ix=[];for(const e of list){const hw=Math.max(e.cw,2.6),nl=e.nl,fl=(e.f[0]&3)+(e.f[1]&3)*4;let base=-1,nc=0;const W=Math.max(...e.l)+Math.max(...e.r);nc=Math.max(3,Math.ceil(W/5)+1);if(nc%2===0)nc++
   for(let k=0;k<e.n;k++){const a=Math.max(k-1,0),b=Math.min(k+1,e.n-1),x=e.p[k*2],y=e.p[k*2+1];let dx=e.p[b*2]-e.p[a*2],dy=e.p[b*2+1]-e.p[a*2+1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;const b0=p.length/3;for(let c=0;c<nc;c++){const t=c/(nc-1)*2-1,u=t<0?t*Math.max(e.l[k],hw*.8):t*Math.max(e.r[k],hw*.8),X=x+dy*u,Y=y-dx*u;p.push(X,G.at(X,Y)+LIFT,-Y);r.push(u,e.s[k],e.len,hw);s.push(nl,e.mot,fl,e.sw);n.push(0,127,0,0)}
    if(k)for(let c=0;c<nc-1;c++){const q=b0+c,w=q-nc;ix.push(w,w+1,q,w+1,q+1,q)}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(n),4,true));g.setAttribute('aR',new THREE.BufferAttribute(new Float32Array(r),4));g.setAttribute('aS',new THREE.BufferAttribute(new Float32Array(s),4));g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix),1));return g}
+function junction(t,G){const v=new DataView(t.buf,t.off),n=t.nv,x0=t.x*1000+500,y0=t.y*1000+500,p=new Float32Array(n*3),r=new Float32Array(n*4),s=new Float32Array(n*4),m=new Int8Array(n*4);for(let i=0,o=0;i<n;i++,o+=8){const x=x0+v.getInt16(o,1)/40,y=y0+v.getInt16(o+2,1)/40,u=v.getUint16(o+4,1),w=u>32767;p.set([x,G.at(x,y)+LIFT-(w?.03:.01),-y],i*3);r.set([w?10+(u-32768)/100:0,v.getUint16(o+6,1)/50,1e4,w?10:1e3],i*4);s.set([-1,0,0,w?3:0],i*4);m[i*4+1]=127}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(m,4,true));g.setAttribute('aR',new THREE.BufferAttribute(r,4));g.setAttribute('aS',new THREE.BufferAttribute(s,4));g.setIndex(new THREE.BufferAttribute(new Uint32Array(t.buf.slice(t.off+n*8,t.off+n*8+t.ni*4)),1));return g}
 // ---------- 입체 시설물 ----------
 const box=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).toNonIndexed().translate(x,y,z),cyl=(a,b,h,x=0,y=0,z=0,n=10)=>new THREE.CylinderGeometry(a,b,h,n).toNonIndexed().translate(x,y,z)
 const col=(g,c)=>{const n=g.attributes.position.count,a=new Float32Array(n*3),k=new THREE.Color(c);for(let i=0;i<n;i++)k.toArray(a,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));g.deleteAttribute('uv');return g}
@@ -102,8 +106,8 @@ export function street(D,M,G){const grp=new THREE.Group(),road=new THREE.Group()
   for(const k in I){I[k].count=cn[k];I[k].instanceMatrix.needsUpdate=true;I[k].geometry.attributes.aP.needsUpdate=true}sn.count=ns;bk.count=nb;sn.instanceMatrix.needsUpdate=bk.instanceMatrix.needsUpdate=true;sg.attributes.aUV.needsUpdate=true;A.t.needsUpdate=true;grp.userData.n={...cn,sign:ns,slots:slots.size}}
  let lo=[1e9,1e9],lt=[1e9,1e9]
  // 가까운 곳만 만든다. 한 번에 몇 조각씩 나눠 화면이 멈추지 않게 한다
- grp.userData.update=(x,y,d)=>{let ch=false;obj.visible=d<1700;road.visible=d<7000;if(d<7000){const R=Math.min(2600,900+d*.9),i0=Math.floor(x/T),j0=Math.floor(y/T),n=Math.ceil(R/T);let todo=[];for(let i=i0-n;i<=i0+n;i++)for(let j=j0-n;j<=j0+n;j++){const k=i+'_'+j;if(!live.has(k)&&D.tiles.has(k)){const q=Math.hypot((i+.5)*T-x,(j+.5)*T-y);if(q<R+T*.7)todo.push([q,k])}}todo.sort((a,b)=>a[0]-b[0]);for(const [,k] of todo.slice(0,3)){const m=new THREE.Mesh(ribbon(D.tiles.get(k),G),mat);m.receiveShadow=true;road.add(m);live.set(k,m);ch=true}
-   if(live.size>90)for(const [k,m] of live){const [i,j]=k.split('_').map(Number);if(Math.hypot((i+.5)*T-x,(j+.5)*T-y)>4800){road.remove(m);m.geometry.dispose();live.delete(k)}}}
+ grp.userData.update=(x,y,d)=>{let ch=false;obj.visible=d<1700;road.visible=d<7000;if(d<7000){const R=Math.min(2600,900+d*.9),i0=Math.floor(x/T),j0=Math.floor(y/T),n=Math.ceil(R/T);let todo=[];for(let i=i0-n;i<=i0+n;i++)for(let j=j0-n;j<=j0+n;j++){const k=i+'_'+j;if(!live.has(k)&&D.tiles.has(k)){const q=Math.hypot((i+.5)*T-x,(j+.5)*T-y);if(q<R+T*.7)todo.push([q,k])}}todo.sort((a,b)=>a[0]-b[0]);for(const [,k] of todo.slice(0,3)){const m=new THREE.Mesh(ribbon(D.tiles.get(k),G),mat),J=D.junc.get(k);m.receiveShadow=true;if(J){const q=new THREE.Mesh(junction(J,G),mat);q.receiveShadow=true;m.add(q)}road.add(m);live.set(k,m);ch=true}
+   if(live.size>90)for(const [k,m] of live){const [i,j]=k.split('_').map(Number);if(Math.hypot((i+.5)*T-x,(j+.5)*T-y)>4800){road.remove(m);m.traverse(o=>o.geometry.dispose());live.delete(k)}}}
   if(obj.visible&&Math.hypot(x-lo[0],y-lo[1])>120){lo=[x,y];objects(x,y);ch=true}return ch}
  // 화면 가운데에서 가까운 신호 교차로를, 다가가는 차의 눈높이에 가깝게 본다
  grp.userData.cross=(x,y)=>{let b=null,bs=1e9;for(const e of D.E)for(const E of[0,1]){if(!(e.f[E]&2)||e.nl<4||e.len<60)continue;const p=at(e,E?e.len:0,0),q=Math.hypot(p.x-x,p.y-y)-Math.min(e.nl,8)*60;if(q<bs){bs=q;const k=at(e,E?e.len-14:14,(E?1:-1)*e.cw*.3),D_=E?1:-1;b={x:k.x,y:k.y,az:Math.atan2(-k.dx*D_,k.dy*D_),name:M.names[e.rn]}}}return b}
